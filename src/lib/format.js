@@ -28,6 +28,7 @@ export function cartTotal(items) {
 }
 
 export function cartLimit(product) {
+  if (product?.exhaustedOptions?.includes('')) return 0;
   return Math.max(0, Math.min(99, Math.floor(Number(product?.stock) || 0)));
 }
 

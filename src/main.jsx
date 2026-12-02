@@ -1,3 +1,6 @@
+import { PointOfSale } from './PointOfSale';
+import { ProductDetails } from './ProductDetails';
+import { loadAvailability } from './lib/sales';
 import { CashShifts, Ingredients } from './Operaciones';
 import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -7,7 +10,7 @@ import { TablePlan } from './TablePlan.jsx';
 import { AuditPanel } from './AuditPanel.jsx';
 import { OrderTracking } from './OrderTracking.jsx';
 import { supabase, unwrap } from './lib/supabase.js';
-import { adjustCart, cartLimit, cartTotal, dateTime, money, nextOrderStatus, normalizeCart, orderStatus } from './lib/format.js';
+import { adjustCart, cartLimit, cartTotal, dateTime, money, nextOrderStatus, orderStatus } from './lib/format.js';
 import './styles.css';
 
 const STORE = {
@@ -80,11 +83,12 @@ function Storefront({ go }) {
     if (!supabase) return setLoading(false);
     setLoading(true);
     try {
-      const [items, categories, opinions, offers] = await Promise.all([
+      const [items, categories, opinions, offers, availability] = await Promise.all([
         unwrap(supabase.from('productos').select('*').eq('activo', true).order('destacado', { ascending: false })),
         unwrap(supabase.from('categorias').select('id,nombre').eq('activo', true)),
         unwrap(supabase.from('opiniones_web').select('id,nombre_publico,puntuacion,comentario,creado_en').eq('visible', true).order('creado_en', { ascending: false }).limit(6)),
         unwrap(supabase.from('promociones_web').select('*').eq('activo', true).order('creado_en', { ascending: false })),
+        loadAvailability(),
       ]);
       setCart((saved) => {
         const currentProducts = new Map(items.map((item) => [item.id, item]));
@@ -98,7 +102,7 @@ function Storefront({ go }) {
         }, []);
       });
       const names = Object.fromEntries(categories.map((item) => [item.id, item.nombre]));
-      setProducts(items.map((item) => ({ ...item, categoria: names[item.categoria_id] || 'Cafetería' }))); setReviews(opinions); setPromos(offers);
+      setProducts(items.map((item) => ({ ...item, exhaustedOptions: availability.get(item.id), categoria: names[item.categoria_id] || 'Cafetería' }))); setReviews(opinions); setPromos(offers);
     } catch (error) { setNotice(`No pudimos cargar el menú: ${error.message}`); } finally { setLoading(false); }
   };
   useEffect(() => { load(); }, []);
@@ -179,87 +183,6 @@ function ProductCard({ product, add, show, inCart }) {
   </article>;
 }
 
-function ProductDetails({ product, editing, remaining, close, add }) {
-  const dialog = useRef(null);
-  const options = product.extras_web || [];
-  const groups = Map.groupBy(options.filter((option) => option.grupo), (option) => option.grupo);
-  const [selected, setSelected] = useState(() => [
-    ...(editing?.extras || []).map(({ id }) => id),
-    ...Array.from(groups.values()).filter((group) => !group.some((option) => editing?.extras?.some(({ id }) => id === option.id)))
-      .map((group) => (group.find((option) => option.predeterminado) || group[0]).id),
-  ]);
-  const selectGroup = (group, option) => setSelected((current) => [
-    ...current.filter((id) => !group.some((row) => row.id === id)), option.id,
-  ]);
-  useEffect(() => {
-    const node = dialog.current;
-    node.showModal();
-    return () => node.close();
-  }, []);
-  const sugar = options.filter(({ id }) => /^azucar(?:_[2-5])?$/.test(id))
-    .sort((a, b) => Number(a.id.split('_')[1] || 1) - Number(b.id.split('_')[1] || 1));
-  const sugarCount = sugar.findIndex((option) => selected.includes(option.id)) + 1;
-  const extras = options.filter((extra) => selected.includes(extra.id));
-  const precio = Number(product.precio) + extras.reduce((sum, extra) => sum + Number(extra.precio), 0);
-  return <dialog ref={dialog} className="product-details" aria-labelledby="product-details-title" onCancel={close}
-    onClick={(event) => { if (event.target === event.currentTarget) close(); }}>
-    <div className="product-details__body">
-      {product.imagen_url && <img src={product.imagen_url} alt={product.nombre} />}
-      <div className="product-details__content">
-        <button className="icon-button product-details__close" aria-label="Cerrar ficha" onClick={close}><X /></button>
-        <span className="eyebrow">{product.categoria}</span>
-        <h2 id="product-details-title">{product.nombre}</h2>
-        {product.descripcion && <p>{product.descripcion}</p>}
-        {Array.from(groups, ([name, group]) => {
-          const chosen = group.find((option) => selected.includes(option.id)) || group[0];
-          const variants = Map.groupBy(group, (option) => option.variante || option.nombre);
-          const variant = chosen.variante || chosen.nombre;
-          const quantities = [...variants.get(variant)].sort((a, b) => a.unidades - b.unidades);
-          const index = quantities.indexOf(chosen);
-          return <fieldset className="product-option-group" key={name} disabled={remaining <= 0}>
-            <legend>{name}</legend>
-            <select aria-label={name} value={variant} onChange={(event) => {
-              const choices = variants.get(event.target.value);
-              selectGroup(group, choices.find((option) => option.unidades === chosen.unidades) || choices[0]);
-            }}>
-              {Array.from(variants, ([label, choices]) => <option key={label} value={label}>
-                {label}{choices.length === 1 && Number(choices[0].precio) > 0 ? ' +' + money(choices[0].precio) : ''}
-              </option>)}
-            </select>
-            {quantities.length > 1 && <div className="sugar-picker">
-              <span>{chosen.unidades} {name === 'Shots extra' ? 'shots' : 'porciones'}</span>
-              <button type="button" aria-label={'Reducir cantidad de ' + variant} disabled={index < 1} onClick={() => selectGroup(group, quantities[index - 1])}>−</button>
-              <button type="button" aria-label={'Aumentar cantidad de ' + variant} disabled={index >= quantities.length - 1} onClick={() => selectGroup(group, quantities[index + 1])}>+</button>
-              <strong aria-live="polite">+{money(chosen.precio)}</strong>
-            </div>}
-          </fieldset>;
-        })}
-        {options.some((option) => !option.grupo) && <fieldset disabled={remaining <= 0}><legend>Extras opcionales</legend>
-          {!!sugar.length && <div className="sugar-picker">
-            <span>Azúcar extra · {sugarCount} {sugarCount === 1 ? 'porción' : 'porciones'}</span>
-            <button type="button" aria-label="Quitar una porción de azúcar" disabled={!sugarCount}
-              onClick={() => setSelected((ids) => [...ids.filter((id) => !sugar.some((extra) => extra.id === id)), ...sugar.slice(sugarCount - 2, sugarCount - 1).filter(() => sugarCount > 1).map(({ id }) => id)])}>−</button>
-            <button type="button" aria-label="Agregar una porción de azúcar" disabled={sugarCount >= sugar.length}
-              onClick={() => setSelected((ids) => [...ids.filter((id) => !sugar.some((extra) => extra.id === id)), sugar[sugarCount].id])}>+</button>
-            <strong aria-live="polite">+{money(sugar[sugarCount - 1]?.precio)}</strong>
-          </div>}
-          {options.filter((extra) => !extra.grupo && !sugar.includes(extra)).map((extra) => <label key={extra.id}>
-            <input type="checkbox" checked={selected.includes(extra.id)} onChange={(event) => {
-              const checked = event.target.checked;
-              setSelected((current) => checked ? [...current, extra.id] : current.filter((id) => id !== extra.id));
-            }} />
-            <span>{extra.nombre}</span><b>+{money(extra.precio)}</b>
-          </label>)}
-        </fieldset>}
-        <button className="primary-button wide" disabled={remaining <= 0}
-          onClick={() => add({ ...product, precio, extras, lineId: JSON.stringify([product.id, extras.map((extra) => extra.id).sort()]) })}>
-          {remaining <= 0 ? 'Sin unidades disponibles' : `${editing ? "Guardar cambios" : "Agregar al pedido"} · ${money(precio * (editing?.cantidad || 1))}`}
-        </button>
-      </div>
-    </div>
-  </dialog>;
-}
-
 function ReviewForm({ notify }) { const submit = async (event) => { event.preventDefault(); if (!supabase) return notify('Supabase no está configurado.'); const formElement = event.currentTarget; const form = new FormData(formElement); const { data } = await supabase.auth.getSession(); const { error } = await supabase.from('opiniones_web').insert({ user_id: data.session?.user.id || null, nombre_publico: form.get('nombre'), puntuacion: Number(form.get('puntuacion')), comentario: form.get('comentario'), visible: false }); notify(error ? error.message : '¡Gracias! Tu comentario quedó pendiente de revisión.'); if (!error) formElement.reset(); }; return <form className="review-form" onSubmit={submit}><MessageCircle /><h3>Cuéntanos tu experiencia</h3><input name="nombre" required placeholder="Tu nombre" /><select name="puntuacion" defaultValue="5"><option value="5">★★★★★ Excelente</option><option value="4">★★★★ Muy bueno</option><option value="3">★★★ Bueno</option><option value="2">★★ Regular</option><option value="1">★ Por mejorar</option></select><textarea name="comentario" minLength="3" maxLength="1000" required placeholder="¿Qué te pareció tu visita?" /><button className="primary-button">Enviar opinión</button></form>; }
 
 function Login({ go }) {
@@ -324,7 +247,7 @@ function PrivateArea({ path, go, session, profile }) {
   const [products, setProducts] = useState([]), [orders, setOrders] = useState([]), [sales, setSales] = useState([]), [staff, setStaff] = useState([]), [audit, setAudit] = useState([]), [loading, setLoading] = useState(false), [error, setError] = useState(''), [notice, setNotice] = useState('');
   const admin = profile?.rol === 'admin', tab = path.split('/')[2] || 'resumen';
   const navigation = admin ? [['resumen','Resumen',BarChart3],['pedidos','Pedidos',Bell],['mesas','Mesas',MapPin],['venta','Nueva venta',ShoppingBag],['caja','Turnos de caja',History],['inventario','Inventario',Package],['ingredientes','Ingredientes',Coffee],['usuarios','Equipo',Users],['promociones','Promociones',Star],['opiniones','Opiniones',MessageCircle],['historial','Historial',History],['auditoria','Auditoría',ShieldCheck]] : [['resumen','Resumen',BarChart3],['pedidos','Pedidos',Bell],['mesas','Mesas',MapPin],['venta','Nueva venta',ShoppingBag],['caja','Turnos de caja',History],['inventario','Inventario',Package],['historial','Historial',History]];
-  const load = async () => { if (!supabase || !profile) return; setLoading(true); setError(''); try { const [productRows, orderRows, saleRows, staffRows, auditRows] = await Promise.all([unwrap(supabase.from('productos').select('*').order('nombre')), unwrap(supabase.from('pedidos').select('*').order('created_at', { ascending: false }).limit(100)), unwrap(supabase.from('ventas').select('*').order('fecha', { ascending: false }).limit(100)), admin ? unwrap(supabase.from('perfiles_web').select('*').order('creado_en', { ascending: false })) : [], admin ? unwrap(supabase.from('auditoria_web').select('*').order('creado_en', { ascending: false }).limit(100)) : []]); setProducts(productRows); setOrders(orderRows); setSales(saleRows); setStaff(staffRows); setAudit(auditRows); } catch (requestError) { setError(requestError.message); } finally { setLoading(false); } };
+  const load = async () => { if (!supabase || !profile) return; setLoading(true); setError(''); try { const [productRows, orderRows, saleRows, staffRows, auditRows, availability] = await Promise.all([unwrap(supabase.from('productos').select('*').order('nombre')), unwrap(supabase.from('pedidos').select('*').order('created_at', { ascending: false }).limit(100)), unwrap(supabase.from('ventas').select('*').order('fecha', { ascending: false }).limit(100)), admin ? unwrap(supabase.from('perfiles_web').select('*').order('creado_en', { ascending: false })) : [], admin ? unwrap(supabase.from('auditoria_web').select('*').order('creado_en', { ascending: false }).limit(100)) : [], loadAvailability()]); setProducts(productRows.map((product) => ({ ...product, exhaustedOptions: availability.get(product.id) }))); setOrders(orderRows); setSales(saleRows); setStaff(staffRows); setAudit(auditRows); } catch (requestError) { setError(requestError.message); } finally { setLoading(false); } };
   useEffect(() => { load(); }, [profile, tab]);
   useEffect(() => { if (!supabase) return; const channel = supabase.channel('operacion-atipax').on('postgres_changes', { event: '*', schema: 'public', table: 'pedidos' }, load).subscribe(); return () => supabase.removeChannel(channel); }, [profile]);
   if (!session) return <Gate title="Inicia sesión para continuar" action={() => go('/login')} />;
@@ -519,8 +442,6 @@ function OrderDetails({ order }) {
       </li>)}</ul> : <p>Este pedido no tiene productos detallados.</p>}
   </details>;
 }
-function PointOfSale({ products, done }) { const [payment, setPayment] = useState('efectivo'); const [cart, setCart] = useState([]), [query, setQuery] = useState(''), [sending, setSending] = useState(false), [error, setError] = useState(''); const add = (product) => setCart((items) => adjustCart(items, product, 1)); const submit = async () => { setSending(true); setError(''); try { await unwrap(supabase.rpc('registrar_venta_pos', { p_items: normalizeCart(cart), p_metodo_pago: payment }), null); setCart([]); setPayment('efectivo'); done(); } catch (requestError) { setError(requestError.message); } finally { setSending(false); } }; return <div className="pos-layout"><Panel title="Productos"><label className="search-box"><Search /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar producto" /></label><div className="pos-products">{products.filter((product) => product.nombre.toLowerCase().includes(query.toLowerCase())).map((product) => <button disabled={!product.activo || (cart.find((item) => item.id === product.id)?.cantidad || 0) >= cartLimit(product)} onClick={() => add(product)} key={product.id}><span>{product.nombre}<small>Stock {product.stock}</small></span><b>{money(product.precio)}</b><Plus /></button>)}</div></Panel><Panel title={`Venta · ${cart.reduce((sum,item) => sum + item.cantidad, 0)} productos`}><div className="sale-cart">{cart.map((item) => <div key={item.id}><span>{item.cantidad} × {item.nombre}</span><b>{money(item.precio * item.cantidad)}</b><button onClick={() => setCart((current) => current.filter((product) => product.id !== item.id))}><Trash2 /></button></div>)}</div><div className="cart-total"><span>Total</span><b>{money(cartTotal(cart))}</b></div><label>Método de pago <select value={payment} disabled={sending} onChange={(event) => setPayment(event.target.value)}><option value="efectivo">Efectivo</option><option value="qr">QR</option><option value="tarjeta">Tarjeta</option><option value="transferencia">Transferencia</option></select></label>{error && <Alert text={error} />}<button className="primary-button wide" disabled={!cart.length || sending} onClick={submit}>{sending ? 'Registrando…' : 'Registrar venta'}</button></Panel></div>; }
-
 function Inventory({ products, admin, done, notify }) {
   const [editing, setEditing] = useState(null);
   const [filter, setFilter] = useState('todos');
