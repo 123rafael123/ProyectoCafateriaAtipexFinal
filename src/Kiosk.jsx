@@ -29,6 +29,8 @@ export function Kiosk() {
   const [cart, setCart] = useState([]);
   const [detail, setDetail] = useState(null);
   const [receipt, setReceipt] = useState(null);
+  const [paymentMethod, setPaymentMethod] = useState('qr');
+  const [paymentStatus, setPaymentStatus] = useState('pendiente');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
@@ -47,7 +49,7 @@ export function Kiosk() {
 
   const reset = () => {
     setStage('inicio'); setCart([]); setDetail(null); setReceipt(null);
-    setCategory('Todo'); setTable(''); setError(''); setIdle(false); request.current = null;
+    setCategory('Todo'); setTable(''); setPaymentMethod('qr'); setPaymentStatus('pendiente'); setError(''); setIdle(false); request.current = null;
   };
   useEffect(() => {
     if (stage === 'inicio' || sending) return;
@@ -55,14 +57,35 @@ export function Kiosk() {
     let expiry;
     const touch = () => {
       clearTimeout(timer); clearTimeout(expiry); setIdle(false);
-      if (stage === 'listo') timer = setTimeout(reset, 25000);
+      if (stage === 'listo') timer = setTimeout(reset, paymentStatus === 'pendiente' ? 120000 : 25000);
       else timer = setTimeout(() => { setIdle(true); expiry = setTimeout(reset, 15000); }, 90000);
     };
     touch();
     window.addEventListener('pointerdown', touch);
     window.addEventListener('keydown', touch);
     return () => { clearTimeout(timer); clearTimeout(expiry); window.removeEventListener('pointerdown', touch); window.removeEventListener('keydown', touch); };
-  }, [stage, sending]);
+  }, [stage, sending, paymentStatus]);
+  useEffect(() => {
+    if (stage !== 'listo' || paymentStatus !== 'pendiente') return;
+    const token = request.current;
+    let active = true;
+    let timer;
+    const check = async () => {
+      try {
+        const { data, error } = await supabase.rpc('consultar_cobro_kiosco', { p_solicitud: token }).maybeSingle();
+        if (!active) return;
+        if (!error && (data?.cancelado || data?.pagado)) {
+          setPaymentStatus(data.cancelado ? 'cancelado' : 'pagado');
+          return;
+        }
+      } catch {
+        // Reintentar tras una desconexión temporal.
+      }
+      if (active) timer = setTimeout(check, 4000);
+    };
+    check();
+    return () => { active = false; clearTimeout(timer); };
+  }, [stage, paymentStatus]);
 
   const openMenu = (delivery) => {
     setMode(delivery); setStage('menu'); refresh();
@@ -158,13 +181,21 @@ export function Kiosk() {
       <form onSubmit={submit}>
         {mode === 'mesa' && <label>Mesa (opcional)<input type="number" min="1" max="999" inputMode="numeric" value={table} disabled={sending}
           onChange={(event) => { request.current = null; setTable(event.target.value); }} /></label>}
-        <p>Pagas en caja al presentar tu número.</p>
+        <fieldset><legend>¿Cómo vas a pagar en caja?</legend>
+          <label><input type="radio" name="payment" checked={paymentMethod === 'qr'} disabled={sending} onChange={() => setPaymentMethod('qr')} /> QR bancario</label>
+          <label><input type="radio" name="payment" checked={paymentMethod === 'efectivo'} disabled={sending} onChange={() => setPaymentMethod('efectivo')} /> Efectivo</label>
+        </fieldset>
         {error && <p role="alert">{error}</p>}
         <button className="kiosk-primary" disabled={sending || !count}>{sending ? 'Enviando…' : 'Confirmar pedido · ' + money(cartTotal(cart))}</button>
       </form>
     </section>}
     {stage === 'listo' && <section className="kiosk-receipt"><Check /><h1>Pedido recibido</h1>
-      <p>Tu número</p><strong>{receipt.code}</strong><p>Paga {money(receipt.total)} en caja.</p>
+      <p>Tu número</p><strong>{receipt.code}</strong>
+      <div aria-live="polite">
+        {paymentStatus === 'pendiente' && <><b>Pendiente de pago</b><p>Presenta este código en caja y paga {money(receipt.total)} {paymentMethod === 'qr' ? 'con el QR del negocio' : 'en efectivo'}.</p></>}
+        {paymentStatus === 'pagado' && <><b>Pago registrado</b><p>Ya puedes esperar tu pedido. Conserva tu número.</p></>}
+        {paymentStatus === 'cancelado' && <p>Pedido cancelado. Consulta en caja si necesitas ayuda.</p>}
+      </div>
       <button className="kiosk-primary" onClick={reset}>Terminar</button></section>}
     {detail && <ProductDetails product={detail.product} editing={detail.editing}
       remaining={cartLimit(detail.product) - units(detail.product.id) + (detail.editing?.cantidad || 0)}
