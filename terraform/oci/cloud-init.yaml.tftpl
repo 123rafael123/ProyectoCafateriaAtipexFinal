@@ -1,0 +1,10 @@
+#cloud-config
+package_update: true
+packages:
+  - ca-certificates
+  - curl
+  - docker.io
+runcmd:
+  - [systemctl, enable, --now, docker]
+  - [docker, pull, ${docker_image}]
+  - [docker, run, -d, --name, atipax-cafeteria, --restart, unless-stopped, -p, 80:80, ${docker_image}]

@@ -5,6 +5,10 @@ services:
       args:
         VITE_SUPABASE_URL: ${VITE_SUPABASE_URL:-}
         VITE_SUPABASE_ANON_KEY: ${VITE_SUPABASE_ANON_KEY:-}
+        VITE_STORE_WHATSAPP: ${VITE_STORE_WHATSAPP:-}
+        VITE_STORE_ADDRESS: ${VITE_STORE_ADDRESS:-}
+        VITE_STORE_HOURS: ${VITE_STORE_HOURS:-}
+        VITE_STORE_DELIVERY: ${VITE_STORE_DELIVERY:-}
     image: atipax-cafeteria:local
     container_name: atipax-cafeteria
     ports:

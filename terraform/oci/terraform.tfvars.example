@@ -1,0 +1,17 @@
+tenancy_ocid     = "ocid1.tenancy.oc1..REEMPLAZAR"
+user_ocid        = "ocid1.user.oc1..REEMPLAZAR"
+fingerprint      = "aa:bb:cc:dd:ee:ff"
+region           = "us-ashburn-1"
+compartment_ocid = "ocid1.compartment.oc1..REEMPLAZAR"
+
+# Opcional: restringe SSH a la IP pública del administrador, por ejemplo 203.0.113.10/32.
+# Vacío mantiene SSH cerrado.
+admin_cidr = ""
+
+# La configuración automatizada crea VM; verificar cuotas y shape antes de aplicar.
+deploy_instance = true
+instance_shape = "VM.Standard.E2.1.Micro"
+instance_ocpus = 1
+instance_memory_gbs = 6
+ssh_public_key = "ssh-ed25519 AAAA... tu-clave-publica"
+docker_image = "t3blancofernande/atipax-cafeteria:latest"

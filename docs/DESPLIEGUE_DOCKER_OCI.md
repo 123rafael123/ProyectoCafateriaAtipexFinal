@@ -1,5 +1,92 @@
 # Despliegue de Atipax con Docker, GitHub Actions y OCI
 
+## Automatizar la red OCI con Terraform
+
+### Guía de principio a fin (tu GitHub y tu OCI)
+
+El flujo queda así: tu repositorio GitHub construye/publica el contenedor en Docker Hub; GitHub Actions usa Terraform para crear la VCN y una VM Ubuntu en tu OCI; al iniciar, la VM instala Docker y descarga la imagen. No necesitas crear la VM manualmente si usas este flujo.
+
+1. **Confirma que la imagen existe en Docker Hub.** En el repositorio GitHub, abre **Settings > Secrets and variables > Actions** y crea `DOCKERHUB_TOKEN` (token de Docker Hub). Si la app usa Supabase agrega `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY` como repository secrets. Si el workflow de Docker Hub ya figura exitoso y la imagen es pública, continúa. Si nunca se ejecutó, realiza un push después de guardar los secrets; espera a que `Publicar imagen en Docker Hub` termine en verde.
+2. **Crea una clave SSH en tu computadora.** En PowerShell: `ssh-keygen -t ed25519 -C "atipax-oci"`. Acepta la ruta propuesta y protege la clave privada con una frase de contraseña. La clave pública termina en `.pub`; muestra su contenido con `Get-Content $env:USERPROFILE\.ssh\id_ed25519.pub`. Solo la clave pública se añade a GitHub. No subas ni pegues la clave privada.
+3. **Crea una API key de OCI.** En OCI Console, abre el perfil de usuario y **API keys > Add API key > Generate API key pair**. Descarga/conserva la clave privada en un lugar seguro; registra la clave pública en OCI. Copia el fingerprint mostrado. Toma nota del OCID de tenancy, usuario y compartment. El usuario debe tener permisos IAM para gestionar instancias, VCN, subnets, gateways, route tables y security lists en ese compartment. Si tu tenancy usa políticas IAM limitadas, solicita al administrador que conceda esos permisos.
+4. **Prepara un bucket de Object Storage para el estado Terraform.** En el compartment seleccionado crea un bucket privado, por ejemplo `atipax-tfstate`. Usa el endpoint de Swift que muestre OCI para tu región. Crea un auth token de usuario y guárdalo una sola vez: GitHub lo usará para el backend HTTP compatible con Terraform. El backend debe tener URL estable como `https://<namespace>.swiftobjectstorage.<region>.oraclecloud.com/v1/<namespace>/<bucket>/atipax.tfstate`; configura acceso básico con usuario `<namespace>/<usuario OCI>` y el auth token. Conserva el token como secreto.
+5. **Agrega GitHub secrets y variables.** En GitHub abre el repo `123rafael123/ProyectoCafateriaAtipexFinal` > **Settings > Secrets and variables > Actions**. Añade los nombres de la siguiente tabla exactamente. Marca credenciales como Secrets y configuración no sensible como Variables.
+6. **Establece el CIDR SSH.** Averigua tu IP pública actual y guárdala como `OCI_ADMIN_CIDR` con `/32` (por ejemplo, `198.51.100.20/32`). No uses `0.0.0.0/0` para SSH. Si cambia la IP, actualiza la variable antes de conectarte.
+7. **Sube los cambios de este proyecto a la rama `main`.** La ruta `terraform/oci/**` activa el workflow `Terraform OCI`. En GitHub abre **Actions**, selecciona la ejecución, revisa el paso Plan y luego el resultado Apply. El push activa apply sin pausa, así que configura y revisa todo antes del primer push.
+8. **Abre la web y conéctate.** La salida `instance_public_ip` del workflow muestra la IP asignada. Abre `http://IP` y, cuando cloud-init termine, Atipax debería responder. Conéctate con `ssh -i $env:USERPROFILE\.ssh\id_ed25519 ubuntu@IP`. En OCI comprueba que la instancia esté `Running` y revisa el boot log si Docker tarda en instalarse.
+9. **Evita cargos y limpia cuando termines.** Comprueba elegibilidad Always Free y cuotas del shape/región antes de apply. Las opciones Always Free dependen de la cuenta y región; ninguna configuración puede garantizar disponibilidad. Para dejar de usarlo, la destrucción debe hacerse desde el mismo backend/estado con `terraform destroy` y confirmación de recursos; no borres el bucket de estado primero.
+
+#### Secrets
+
+| Repository secret | Valor |
+|---|---|
+| `DOCKERHUB_TOKEN` | Access token de Docker Hub |
+| `OCI_TENANCY_OCID` | OCID de tenancy |
+| `OCI_USER_OCID` | OCID de usuario OCI |
+| `OCI_FINGERPRINT` | Fingerprint de API key |
+| `OCI_PRIVATE_KEY` | Contenido PEM completo de API key OCI |
+| `OCI_SSH_PUBLIC_KEY` | Una línea de clave pública `ssh-ed25519 ...` |
+| `TF_HTTP_ADDRESS` | URL completa al objeto state en Swift/Object Storage |
+| `TF_HTTP_USERNAME` | `<namespace>/<usuario OCI>` para Swift auth |
+| `TF_HTTP_PASSWORD` | Auth token de OCI Swift |
+
+#### Variables
+
+| Repository variable | Ejemplo |
+|---|---|
+| `OCI_REGION` | `us-ashburn-1` |
+| `OCI_COMPARTMENT_OCID` | OCID del compartment destino |
+| `OCI_ADMIN_CIDR` | `TU_IP_PUBLICA/32` |
+| `OCI_DEPLOY_INSTANCE` | `true` |
+| `OCI_INSTANCE_SHAPE` | Shape disponible, p.ej. `VM.Standard.E2.1.Micro` o `VM.Standard.A1.Flex` |
+| `OCI_INSTANCE_OCPUS` | `1` para shape flexible |
+| `OCI_INSTANCE_MEMORY_GBS` | `6` para shape flexible |
+| `OCI_DOCKER_IMAGE` | `t3blancofernande/atipax-cafeteria:latest` |
+
+El primer despliegue también requiere **OCI Object Storage namespace** y bucket privado. `TF_HTTP_ADDRESS` debe apuntar al objeto de estado concreto y usar el namespace/bucket correctos de la región. Los nombres de namespace y URL pueden variar según tenancy; copia el endpoint Swift de la consola y no adivines el host. El backend HTTP usa lock/unlock de Terraform para evitar que dos ejecuciones escriban el estado a la vez.
+
+La carpeta [`terraform/oci`](../terraform/oci) contiene configuración para crear una VCN, Internet Gateway, tabla de rutas, subred pública y lista de seguridad. La red publica los puertos 80 y 443; SSH (22) queda cerrado hasta definir un CIDR de administración. También puede crear una VM Ubuntu e instalar allí la imagen Docker de Atipax.
+
+### Preparar credenciales y variables en GitHub
+
+En **Settings > Secrets and variables > Actions**, agrega estos repository secrets:
+
+| Secret | Contenido |
+|---|---|
+| `OCI_TENANCY_OCID` | OCID del tenancy |
+| `OCI_USER_OCID` | OCID del usuario que tiene permisos para gestionar redes en el compartment |
+| `OCI_FINGERPRINT` | Huella de la API key pública registrada en el usuario OCI |
+| `OCI_PRIVATE_KEY` | Contenido completo PEM de la clave privada OCI (no subir el archivo al repositorio) |
+
+Agrega estas repository variables:
+
+| Variable | Contenido |
+|---|---|
+| `OCI_REGION` | Región, por ejemplo `us-ashburn-1` |
+| `OCI_COMPARTMENT_OCID` | OCID del compartment donde crear la VCN |
+| `OCI_ADMIN_CIDR` | IP pública de administración en formato CIDR, por ejemplo `203.0.113.10/32`; vacío mantiene SSH cerrado |
+| `OCI_DEPLOY_INSTANCE` | `true` para solicitar una instancia; `false` crea solamente la red |
+| `OCI_INSTANCE_SHAPE` | Shape disponible en la región, por ejemplo `VM.Standard.E2.1.Micro` o `VM.Standard.A1.Flex` |
+| `OCI_INSTANCE_OCPUS` | OCPUs si se elige un shape flexible, por ejemplo `1` |
+| `OCI_INSTANCE_MEMORY_GBS` | Memoria en GB si se elige un shape flexible, por ejemplo `6` |
+| `OCI_DOCKER_IMAGE` | Imagen pública a desplegar, normalmente `t3blancofernande/atipax-cafeteria:latest` |
+
+Agrega además el repository secret `OCI_SSH_PUBLIC_KEY` con la clave pública SSH del administrador. Para permitir conexión SSH, configura `OCI_ADMIN_CIDR` con la IP pública de ese administrador y `/32`. No compartas la clave privada.
+
+La API key se genera en el perfil del usuario OCI y se registra en **Identity & Security > Users > API keys**. Asigna al usuario una política con permisos para gestionar recursos de red en el compartment elegido. Los OCID de tenancy y usuario aparecen en el perfil de cuenta y de usuario; el OCID del compartment se encuentra en su página de detalles.
+
+### Estado Terraform
+
+El workflow usa el backend local predeterminado. GitHub Actions genera el estado durante la ejecución y no lo persiste entre ejecuciones; por eso no se recomienda usarlo para cambios de infraestructura recurrentes hasta configurar un backend remoto con bloqueo y acceso restringido. Terraform state puede contener datos sensibles. La configuración ignora `.terraform`, planes y archivos state para evitar agregarlos por accidente al repositorio. Nunca guardar la clave PEM ni el estado en Git.
+
+Al abrir un pull request, Actions inicializa, valida y muestra el plan en los logs. Al hacer push a `main` con cambios en Terraform, o al iniciar manualmente `Terraform OCI`, el workflow aplica la infraestructura en OCI. El `apply` crea recursos facturables en función de su uso y cuota; comprueba el plan y los límites Always Free de tu tenancy antes de ejecutarlo. El workflow no tiene un paso para destruir recursos: si ya no necesitas la red, revisa y ejecuta `terraform destroy` localmente con credenciales configuradas de forma segura.
+
+Para probar en local, copia `terraform.tfvars.example` como `terraform.tfvars`, completa los OCID y configura las credenciales según la documentación del proveedor OCI. No agregues el archivo completado al repositorio.
+
+**Evidencia sugerida:** ejecución verde de `Terraform OCI` en GitHub Actions y consola OCI mostrando la VCN, subnet y gateway creados.
+
+La configuración IaC de esta sección sigue la guía del [proveedor OCI para Terraform](https://docs.oracle.com/en-us/iaas/Content/dev/terraform/tutorials/tf-provider.htm). El flujo de contenedor Docker Hub descrito abajo sigue siendo independiente.
+
 Esta guía cubre exactamente las cuatro evidencias solicitadas: Docker Desktop, publicación automática en Docker Hub, creación de una VM en Oracle Cloud Infrastructure (OCI) y ejecución pública del contenedor.
 
 ## 1. Probar la imagen en Docker Desktop

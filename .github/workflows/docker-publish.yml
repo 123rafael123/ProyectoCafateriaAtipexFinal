@@ -45,6 +45,10 @@ jobs:
           build-args: |
             VITE_SUPABASE_URL=${{ secrets.VITE_SUPABASE_URL }}
             VITE_SUPABASE_ANON_KEY=${{ secrets.VITE_SUPABASE_ANON_KEY }}
+            VITE_STORE_WHATSAPP=${{ vars.VITE_STORE_WHATSAPP }}
+            VITE_STORE_ADDRESS=${{ vars.VITE_STORE_ADDRESS }}
+            VITE_STORE_HOURS=${{ vars.VITE_STORE_HOURS }}
+            VITE_STORE_DELIVERY=${{ vars.VITE_STORE_DELIVERY }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
