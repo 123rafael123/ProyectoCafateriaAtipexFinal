@@ -1,0 +1,174 @@
+import { useEffect, useRef, useState } from 'react';
+import { Check, Coffee, IceCreamCone, Sandwich, CakeSlice, CupSoda, ShoppingBag, Utensils } from 'lucide-react';
+import { ProductDetails } from './ProductDetails';
+import { adjustCart, cartLimit, cartTotal, money, normalizeCart } from './lib/format';
+import { loadAvailability } from './lib/sales';
+import { supabase, unwrap } from './lib/supabase';
+import './kiosk.css';
+
+const icons = { Cafés: Coffee, Emparedados: Sandwich, Batidos: CupSoda, Postres: CakeSlice, Helados: IceCreamCone };
+
+async function loadMenu() {
+  if (!supabase) throw new Error('La conexión del kiosco todavía no está configurada.');
+  const [products, categories, availability] = await Promise.all([
+    unwrap(supabase.from('productos').select('*').eq('activo', true).order('nombre')),
+    unwrap(supabase.from('categorias').select('id,nombre').eq('activo', true)),
+    loadAvailability(),
+  ]);
+  const names = new Map(categories.map((category) => [category.id, category.nombre]));
+  return products.map((product) => ({ ...product, categoria: names.get(product.categoria_id) || 'Cafetería',
+    exhaustedOptions: availability.get(product.id) }));
+}
+
+export function Kiosk() {
+  const [products, setProducts] = useState([]);
+  const [stage, setStage] = useState('inicio');
+  const [category, setCategory] = useState('Todo');
+  const [mode, setMode] = useState('recoger');
+  const [table, setTable] = useState('');
+  const [cart, setCart] = useState([]);
+  const [detail, setDetail] = useState(null);
+  const [receipt, setReceipt] = useState(null);
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [sending, setSending] = useState(false);
+  const [idle, setIdle] = useState(false);
+  const request = useRef(null);
+  const busy = useRef(false);
+
+  const refresh = async () => {
+    setLoading(true);
+    setError('');
+    try { setProducts(await loadMenu()); }
+    catch (failure) { setError(failure.message); }
+    finally { setLoading(false); }
+  };
+  useEffect(() => { refresh(); }, []);
+
+  const reset = () => {
+    setStage('inicio'); setCart([]); setDetail(null); setReceipt(null);
+    setCategory('Todo'); setTable(''); setError(''); setIdle(false); request.current = null;
+  };
+  useEffect(() => {
+    if (stage === 'inicio' || sending) return;
+    let timer;
+    let expiry;
+    const touch = () => {
+      clearTimeout(timer); clearTimeout(expiry); setIdle(false);
+      if (stage === 'listo') timer = setTimeout(reset, 25000);
+      else timer = setTimeout(() => { setIdle(true); expiry = setTimeout(reset, 15000); }, 90000);
+    };
+    touch();
+    window.addEventListener('pointerdown', touch);
+    window.addEventListener('keydown', touch);
+    return () => { clearTimeout(timer); clearTimeout(expiry); window.removeEventListener('pointerdown', touch); window.removeEventListener('keydown', touch); };
+  }, [stage, sending]);
+
+  const openMenu = (delivery) => {
+    setMode(delivery); setStage('menu'); refresh();
+  };
+  const units = (id) => cart.reduce((total, row) => total + (row.id === id ? row.cantidad : 0), 0);
+  const change = (item, amount) => {
+    request.current = null;
+    setCart((current) => adjustCart(current, item, amount));
+  };
+  const choose = (product) => {
+    if (product.extras_web?.length) setDetail({ product });
+    else change(product, 1);
+  };
+  const saveOptions = (product) => {
+    request.current = null;
+    const row = detail.editing;
+    setCart((current) => row
+      ? adjustCart(current.filter((item) => (item.lineId || item.id) !== (row.lineId || row.id)), product, row.cantidad)
+      : adjustCart(current, product, 1));
+    setDetail(null);
+  };
+  const submit = async (event) => {
+    event.preventDefault();
+    if (busy.current || !cart.length) return;
+    busy.current = true;
+    setSending(true);
+    setError('');
+    try {
+      request.current ||= crypto.randomUUID();
+      const result = await unwrap(supabase.rpc('crear_pedido_kiosco', {
+        p_tipo_entrega: mode, p_mesa: mode === 'mesa' && table ? Number(table) : null,
+        p_items: normalizeCart(cart), p_solicitud: request.current,
+      }), null);
+      if (!result?.code) throw new Error('No recibimos el número de pedido. Intenta otra vez.');
+      setReceipt(result); setCart([]); setStage('listo');
+    } catch (failure) { setError(failure.message); }
+    finally { busy.current = false; setSending(false); }
+  };
+
+  const tabs = ['Todo', ...new Set(products.map((product) => product.categoria))];
+  const count = cart.reduce((total, item) => total + item.cantidad, 0);
+  return <main className="kiosk">
+    <header className="kiosk-header">
+      <img src="/assets/atipax-mark.png" alt="" /><strong>ATIPAX <span>CAFETERÍA</span></strong>
+      {(stage === 'menu' || stage === 'confirmar') && <button type="button" disabled={sending} onClick={() => {
+        if (!cart.length || window.confirm('¿Vaciar el pedido y volver al inicio?')) reset();
+      }}>Volver al inicio</button>}
+    </header>
+    {stage === 'inicio' && <section className="kiosk-welcome">
+      <div className="kiosk-promo">
+        <div><span>PUBLICIDAD DE DEMOSTRACIÓN</span><h1>Tu pausa<br />a tu gusto.</h1>
+          <p>Café, algo dulce o un emparedado recién tostado.</p></div>
+      </div>
+      <h2>¿Dónde vas a disfrutar tu pedido?</h2>
+      <div className="kiosk-modes">
+        <button onClick={() => openMenu('mesa')}><Utensils /> Comer aquí</button>
+        <button onClick={() => openMenu('recoger')}><ShoppingBag /> Para llevar</button>
+      </div>
+    </section>}
+    {stage === 'menu' && <section className="kiosk-menu">
+      <div className="kiosk-menu-heading"><h1>Elige tus favoritos</h1><span>{mode === 'mesa' ? 'Comer aquí' : 'Para llevar'}</span></div>
+      <nav className="kiosk-tabs" aria-label="Categorías">
+        {tabs.map((name) => { const Icon = icons[name] || Coffee; return <button key={name} aria-pressed={category === name} onClick={() => setCategory(name)}><Icon />{name}</button>; })}
+      </nav>
+      <aside className="kiosk-offer"><Coffee /><div><b>Pausa Atipax</b><span>Prueba un capuchino con brownie · sugerencia de demostración</span></div></aside>
+      {loading && <p role="status">Cargando carta…</p>}
+      {!loading && error && <div role="alert"><p>{error}</p><button onClick={refresh}>Reintentar</button></div>}
+      {!loading && <div className="kiosk-grid">{products.filter((product) => category === 'Todo' || product.categoria === category).map((product) => {
+        const Icon = icons[product.categoria] || Coffee;
+        const full = units(product.id) >= cartLimit(product);
+        return <button className="kiosk-product" key={product.id} disabled={full} onClick={() => choose(product)}>
+          <span className="kiosk-product-image">{product.imagen_url ? <img src={product.imagen_url} alt="" /> : <Icon />}</span>
+          <span className="kiosk-product-info"><b>{product.nombre}</b><span>{full ? 'Sin unidades para agregar' : money(product.precio)}</span></span>
+        </button>;
+      })}</div>}
+      <footer className="kiosk-dock"><button disabled={!count} onClick={() => { setError(''); setStage('confirmar'); }}>
+        <ShoppingBag /> Ver pedido · {count}<strong>{money(cartTotal(cart))}</strong>
+      </button></footer>
+    </section>}
+    {stage === 'confirmar' && <section className="kiosk-checkout">
+      <button type="button" disabled={sending} onClick={() => { setError(''); setStage('menu'); }}>Volver a la carta</button>
+      <h1>Tu pedido</h1>
+      <ul>{cart.map((item) => <li key={item.lineId || item.id}>
+        <div><b>{item.nombre}</b>{item.extras?.length > 0 && <p>{item.extras.map((extra) => extra.nombre).join(' · ')}</p>}
+          {item.extras_web?.length > 0 && <button type="button" disabled={sending} onClick={() =>
+            setDetail({ product: products.find((product) => product.id === item.id) || item, editing: item })}>Editar opciones</button>}</div>
+        <div className="kiosk-quantity">
+          <button type="button" disabled={sending} aria-label={'Quitar uno de ' + item.nombre} onClick={() => change(item, -1)}>−</button>
+          <strong>{item.cantidad}</strong>
+          <button type="button" disabled={sending || units(item.id) >= cartLimit(item)} aria-label={'Agregar uno de ' + item.nombre} onClick={() => change(item, 1)}>+</button>
+        </div><strong>{money(item.precio * item.cantidad)}</strong>
+      </li>)}</ul>
+      <form onSubmit={submit}>
+        {mode === 'mesa' && <label>Mesa (opcional)<input type="number" min="1" max="999" inputMode="numeric" value={table} disabled={sending}
+          onChange={(event) => { request.current = null; setTable(event.target.value); }} /></label>}
+        <p>Pagas en caja al presentar tu número.</p>
+        {error && <p role="alert">{error}</p>}
+        <button className="kiosk-primary" disabled={sending || !count}>{sending ? 'Enviando…' : 'Confirmar pedido · ' + money(cartTotal(cart))}</button>
+      </form>
+    </section>}
+    {stage === 'listo' && <section className="kiosk-receipt"><Check /><h1>Pedido recibido</h1>
+      <p>Tu número</p><strong>{receipt.code}</strong><p>Paga {money(receipt.total)} en caja.</p>
+      <button className="kiosk-primary" onClick={reset}>Terminar</button></section>}
+    {detail && <ProductDetails product={detail.product} editing={detail.editing}
+      remaining={cartLimit(detail.product) - units(detail.product.id) + (detail.editing?.cantidad || 0)}
+      close={() => setDetail(null)} add={saveOptions} />}
+    {idle && <aside className="kiosk-idle" role="status">El kiosco volverá al inicio en 15 segundos.<button onClick={() => setIdle(false)}>Continuar pedido</button></aside>}
+  </main>;
+}

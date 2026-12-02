@@ -1,0 +1,52 @@
+.kiosk { --kiosk-ink:#0c2332; --kiosk-accent:#f5bb59; min-height:100dvh; background:#f0f6f9; color:var(--kiosk-ink); }
+.kiosk button { min-height:48px; border:0; border-radius:14px; padding:.65rem 1rem; font-weight:750; }
+.kiosk button:focus-visible { outline:3px solid #167bab; outline-offset:3px; }
+.kiosk-header { display:flex; align-items:center; gap:.8rem; padding:.8rem clamp(1rem,4vw,3rem); background:#092334; color:white; }
+.kiosk-header img { width:42px; height:42px; object-fit:contain; }
+.kiosk-header strong span { font-weight:500; color:#b3cfdf; margin-left:.35rem; }
+.kiosk-header button { margin-left:auto; background:#183b51; color:white; }
+.kiosk-welcome,.kiosk-menu,.kiosk-checkout,.kiosk-receipt { max-width:1200px; margin:auto; padding:clamp(.85rem,3vw,2rem); }
+.kiosk-promo { border-radius:24px; min-height:clamp(250px,49vh,510px); display:grid; align-items:center; overflow:hidden; padding:clamp(1.5rem,6vw,5rem); color:white; background:linear-gradient(90deg,#081e2f 0%,#081e2fda 30%,transparent 90%),url('/assets/kiosco-promo.png') right center/cover,#102b3b; }
+.kiosk-promo span { color:#ffd888; font-size:.875rem; letter-spacing:.11em; font-weight:800; }
+.kiosk-promo h1 { font-size:clamp(2.8rem,8vw,6.6rem); line-height:.91; letter-spacing:-.055em; margin:.5rem 0 1rem; }
+.kiosk-promo p { font-size:clamp(1rem,2vw,1.35rem); max-width:24ch; }
+.kiosk-welcome h2 { margin:1.5rem 0 .75rem; text-align:center; }
+.kiosk-modes { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.7rem; }
+.kiosk-modes button { min-height:76px; background:#123248; color:white; display:flex; gap:.8rem; align-items:center; justify-content:center; font-size:clamp(1rem,2vw,1.4rem); }
+.kiosk-modes button:nth-child(2),.kiosk .kiosk-primary { background:var(--kiosk-accent); color:#1e1b17; }
+.kiosk svg { width:24px; height:24px; flex:none; }
+.kiosk-menu { padding-bottom:100px; }
+.kiosk-menu-heading { display:flex; align-items:baseline; justify-content:space-between; gap:.5rem; }
+.kiosk-menu-heading h1,.kiosk-checkout h1 { font-size:clamp(1.8rem,4vw,3.2rem); margin:.45rem 0; }
+.kiosk-tabs { display:flex; gap:.5rem; overflow:auto; padding:.35rem 0 .65rem; }
+.kiosk-tabs button { white-space:nowrap; background:white; display:flex; gap:.5rem; align-items:center; }
+.kiosk-tabs [aria-pressed=true] { background:#123248; color:white; }
+.kiosk-offer { display:flex; gap:.8rem; align-items:center; background:#ffebc5; padding:.9rem 1rem; border-radius:14px; margin:.3rem 0 1rem; }
+.kiosk-offer span { display:block; }
+.kiosk-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(150px,44%),1fr)); gap:.75rem; }
+.kiosk .kiosk-product { padding:0; display:block; overflow:hidden; text-align:left; background:white; color:inherit; }
+.kiosk-product-image { display:grid; place-items:center; aspect-ratio:1.45; background:#dceaf3; overflow:hidden; color:#37637e; }
+.kiosk-product-image img { width:100%; height:100%; object-fit:cover; }
+.kiosk-product-image svg { width:40px; height:40px; }
+.kiosk-product-info { display:grid; gap:.45rem; padding:.65rem .75rem .85rem; }
+.kiosk-product-info b { line-height:1.2; }
+.kiosk-product-info span { color:#176188; }
+.kiosk-dock { position:fixed; z-index:2; inset:auto 0 0; padding:.75rem max(1rem,env(safe-area-inset-right)) max(.75rem,env(safe-area-inset-bottom)); display:flex; justify-content:center; background:#092334; }
+.kiosk-dock button { width:min(100%,620px); display:flex; align-items:center; gap:.6rem; background:var(--kiosk-accent); }
+.kiosk-dock strong { margin-left:auto; }
+.kiosk-checkout ul { list-style:none; padding:0; display:grid; gap:.55rem; }
+.kiosk-checkout li { display:flex; flex-wrap:wrap; gap:.75rem; align-items:center; justify-content:space-between; border-radius:14px; padding:.75rem; background:white; }
+.kiosk-checkout li p { margin:.35rem 0; max-width:45ch; }
+.kiosk-quantity { display:flex; align-items:center; gap:.55rem; }
+.kiosk-checkout form { display:grid; gap:.7rem; }
+.kiosk-checkout label { display:grid; gap:.35rem; max-width:180px; }
+.kiosk-checkout input { min-height:48px; }
+.kiosk-receipt { display:grid; justify-items:center; text-align:center; gap:1rem; padding-block:clamp(2rem,12vh,8rem); }
+.kiosk-receipt svg { color:#08764e; width:64px; height:64px; }
+.kiosk-receipt strong { font-size:clamp(2.5rem,10vw,6rem); letter-spacing:.08em; }
+.kiosk-idle { position:fixed; z-index:5; bottom:5rem; left:1rem; right:1rem; padding:1rem; border-radius:14px; color:white; background:#092334; }
+.kiosk-idle button { margin-left:.6rem; }
+
+.pickup-column { min-height: 220px; }
+.pickup-column li { font-size: clamp(1.5rem, 4vw, 3rem); font-weight: 800; letter-spacing: .08em; }
+.kiosk-payment { display: grid; gap: .5rem; align-items: start; }

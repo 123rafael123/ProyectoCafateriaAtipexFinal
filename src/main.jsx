@@ -1,3 +1,5 @@
+import { KioskPayment, Pickup } from './Pickup';
+import { Kiosk } from './Kiosk';
 import { PointOfSale } from './PointOfSale';
 import { ProductDetails } from './ProductDetails';
 import { loadAvailability } from './lib/sales';
@@ -46,6 +48,8 @@ function App() {
     return () => { current = false; };
   }, [userId]);
   if (!ready) return <LoadingScreen />;
+  if (path === '/kiosco' || path === '/kiosco/') return <Kiosk />;
+  if (path === '/turnos' || path === '/turnos/') return <Pickup />;
   if (path === '/pedido') return <OrderTracking />;
   if (path === '/activar-cuenta') return <ActivateAccount go={go} session={session} />;
   if (path === '/login') return <Login go={go} />;
@@ -266,7 +270,7 @@ function PrivateArea({ path, go, session, profile }) {
   const salesTotal = sales.filter((sale) => sale.estado !== 'anulada').reduce((sum, sale) => sum + Number(sale.total || 0), 0), lowStock = products.filter((product) => Number(product.stock) <= Number(product.stock_minimo || 0));
   return <div className="dashboard"><aside className="sidebar"><Brand onClick={() => go('/')} /><div className="user-card"><b>{profile.nombre || session.user.email}</b><span>{admin ? 'Propietario' : 'Vendedor'}</span></div><nav>{navigation.map(([name,label,Icon]) => <button className={tab === name ? 'active' : ''} onClick={() => navTo(name)} key={name}><Icon /> <span>{label}</span></button>)}</nav><button className="logout" onClick={logout}><LogOut /> <span>Cerrar sesión</span></button></aside><main className="dashboard-main"><header className="dashboard-head"><div><span className="eyebrow">{admin ? 'CENTRO DE CONTROL' : 'PUNTO DE VENTA'}</span><h1>{navigation.find(([name]) => name === tab)?.[1]}</h1></div><button className="secondary-button" onClick={load}><RefreshCw className={loading ? 'spin' : ''} /> Actualizar</button></header>{error && <Alert text={error} />}{notice && <Toast text={notice} close={() => setNotice('')} />}
     {tab === 'resumen' && <><div className="metric-grid"><Metric label="Ventas acumuladas" value={money(salesTotal)} /><Metric label="Pedidos activos" value={orders.filter((order) => !['entregado','cancelado'].includes(order.estado)).length} /><Metric label="Productos" value={products.length} /><Metric label="Stock bajo" value={lowStock.length} warning={lowStock.length > 0} /></div><Panel title="Pedidos recientes"><Orders rows={orders.slice(0, 8)} update={completeOrder} /></Panel></>}
-    {tab === 'pedidos' && <Panel title="Gestión de pedidos" subtitle="Los cambios aparecen en tiempo real."><Orders rows={orders} update={completeOrder} /></Panel>}
+    {tab === 'pedidos' && <Panel title="Gestión de pedidos" subtitle="Los cambios aparecen en tiempo real."><Orders rows={orders} update={completeOrder} onPaid={load} /></Panel>}
     {tab === 'venta' && <PointOfSale products={products} done={() => { setNotice('Venta registrada correctamente.'); load(); }} />}
     {tab === 'inventario' && <Inventory products={products} admin={admin} done={load} notify={setNotice} />}
     {tab === 'ingredientes' && admin && <Ingredients products={products} />}
@@ -397,22 +401,29 @@ function TablesView({ admin, update }) {
   </Panel>;
 }
 
-function Orders({ rows, update }) {
+function Orders({ rows, update, onPaid }) {
+  const [search, setSearch] = useState('');
+  const [paidLocally, setPaidLocally] = useState({});
+  const filtered = rows.filter((order) => String(order.codigo || order.id).toLowerCase().includes(search.trim().replace(/^#/, '').toLowerCase()));
   if (!rows.length) return <Empty icon={Bell} text="No hay pedidos todavía." />;
-  return <div className="order-list">{rows.map((order) => <article key={order.id}>
+  return <><label className="search-box">Código de pedido <input value={search} onChange={(event) => setSearch(event.target.value)} /></label>{!filtered.length && <p>No hay pedidos con ese código.</p>}<div className="order-list">{filtered.map((row) => { const order = paidLocally[row.id] ? { ...row, pagado_en: paidLocally[row.id] } : row; return <article key={order.id}>
     <div className="order-code"><b>#{String(order.codigo || order.id).slice(-8)}</b><span>{dateTime(order.created_at)}</span></div>
-    <div><b>{order.cliente_nombre || 'Cliente'}</b><span>{order.tipo_entrega || order.origen}</span></div>
+    <div><b>{order.cliente_nombre || 'Cliente'}</b><span>{order.origen === 'kiosco' ? 'Kiosco · ' + (order.tipo_entrega === 'mesa' ? 'Comer aquí' : 'Para llevar') : order.tipo_entrega || order.origen}</span></div>
     <b>{money(order.total)}</b>
     <span className={`status status-${order.estado}`}>{orderStatus[order.estado] || order.estado}</span>
-    {nextOrderStatus[order.estado] && <button className="secondary-button" onClick={() => update(order)}>
+    {order.origen === 'kiosco' && <KioskPayment order={order} onPaid={async () => {
+      setPaidLocally((current) => ({ ...current, [order.id]: new Date().toISOString() }));
+      await onPaid?.();
+    }} />}
+    {nextOrderStatus[order.estado] && (order.origen !== 'kiosco' || order.pagado_en || order.estado !== 'recibido') && <button className="secondary-button" onClick={() => update(order)}>
       {orderStatus[nextOrderStatus[order.estado]]}<ChevronRight />
     </button>}
     <OrderDetails order={order} />
-    {order.origen === 'web' && order.estado === 'recibido' &&
+    {['web', 'kiosco'].includes(order.origen) && order.estado === 'recibido' && !order.pagado_en &&
       <button className="table-action order-cancel" onClick={() => {
         if (window.confirm('¿Cancelar este pedido?')) update(order, 'cancelado');
       }}>Cancelar pedido</button>}
-  </article>)}</div>;
+  </article>; })}</div></>;
 }
 
 function OrderDetails({ order }) {
