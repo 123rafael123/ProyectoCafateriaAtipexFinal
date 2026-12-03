@@ -82,15 +82,24 @@ export function TablePlan({ tables, groups }) {
         </button>)}
       {merged.map((r) => {
         const seats = tables.filter((t) => r.mesas.includes(t.numero)).reduce((sum, t) => sum + t.capacidad, 0);
-        return <article className="table-plan__tile table-plan__joined" key={r.id}
-          style={{ '--joined-span': Math.min(r.mesas.length, 4), '--table-width': `${Math.min(r.mesas.length, 4) * 5.5}rem` }}>
-        <TableDrawing label={r.mesas.join(' + ')} joined seats={seats} />
-        <strong>Mesas {r.mesas.join(' + ')}</strong>
-        <span>{seats} personas</span>
-        <span>{r.ocupada ? now >= Date.parse(r.fin) ? 'Ocupada fuera de horario' : 'Ocupada' : 'Reservada'} · hasta {dateTime(r.fin)}</span>
-        {!r.ocupada && <button disabled={busy} onClick={() => change({ p_accion: 'ocupar', p_id: r.id })}>Marcar ocupada</button>}
-        <button disabled={busy} onClick={() => change({ p_accion: 'liberar', p_id: r.id })}>Liberar y separar</button>
-      </article>;
+        const numbers = r.mesas.join(' + ');
+        const state = r.ocupada ? now >= Date.parse(r.fin) ? 'Fuera de horario' : 'Ocupada' : 'Reservada';
+        return <article className="table-plan__tile table-plan__joined" key={r.id}>
+          <div className="salon-joined-figure" title={numbers}>
+            <TableDrawing label={numbers} joined seats={seats} />
+          </div>
+          <div className="salon-joined-info">
+            <span className={r.ocupada ? 'salon-status salon-status--busy' : 'salon-status salon-status--reserved'}>{state}</span>
+            <strong>Mesas {numbers}</strong>
+            <span>{seats} personas</span>
+            <small>Hasta {dateTime(r.fin)}</small>
+          </div>
+          <div className="salon-joined-actions">
+            {!r.ocupada && <button className="salon-occupy" disabled={busy}
+              onClick={() => change({ p_accion: 'ocupar', p_id: r.id })}>Marcar ocupada</button>}
+            <button disabled={busy} onClick={() => change({ p_accion: 'liberar', p_id: r.id })}>Liberar y separar</button>
+          </div>
+        </article>;
       })}
     </div>
     {selected.length > 0 && <form className="editor" onSubmit={reserve}>

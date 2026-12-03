@@ -1,3 +1,4 @@
+import { catalogPhoto } from './lib/catalogPhotos';
 import { Armchair, Banknote, QrCode, Pencil, ChevronLeft } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Check, Coffee, IceCreamCone, Sandwich, CakeSlice, CupSoda, ShoppingBag, Utensils } from 'lucide-react';
@@ -17,7 +18,7 @@ async function loadMenu() {
     loadAvailability(),
   ]);
   const names = new Map(categories.map((category) => [category.id, category.nombre]));
-  return products.map((product) => ({ ...product, categoria: names.get(product.categoria_id) || 'Cafetería',
+  return products.map((product) => ({ ...product, imagen_url: catalogPhoto(product), categoria: names.get(product.categoria_id) || 'Cafetería',
     exhaustedOptions: availability.get(product.id) }));
 }
 

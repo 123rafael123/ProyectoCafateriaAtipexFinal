@@ -7,11 +7,6 @@ const pairings = [
   { title: 'Almuerzo fresco', items: ['Emparedado de pollo al pesto', 'Batido de frutilla'], image: '/assets/carta-emparedado.jpg' },
 ];
 
-export const storefrontPhotos = {
-  'Emparedado de pollo al pesto': '/assets/carta-emparedado.jpg',
-  'Batido de frutilla': '/assets/carta-batido.jpg',
-};
-
 export function StoreHero() {
   return <section className="atipax-hero">
     <div><span>Café de especialidad · Cochabamba</span><h1>Una pausa.<br />Un buen café.</h1>

@@ -1,4 +1,5 @@
-import { StoreHero, StoreHighlights, storefrontPhotos } from './StoreHighlights';
+import { catalogPhoto } from './lib/catalogPhotos';
+import { StoreHero, StoreHighlights } from './StoreHighlights';
 import { KioskPayment, Pickup } from './Pickup';
 import { Kiosk } from './Kiosk';
 import { PointOfSale } from './PointOfSale';
@@ -112,7 +113,7 @@ function Storefront({ go }) {
         }, []);
       });
       const names = Object.fromEntries(categories.map((item) => [item.id, item.nombre]));
-      setProducts(items.map((item) => ({ ...item, imagen_url: item.imagen_url || storefrontPhotos[item.nombre], exhaustedOptions: availability.get(item.id), categoria: names[item.categoria_id] || 'Cafetería' }))); setReviews(opinions); setPromos(offers);
+      setProducts(items.map((item) => ({ ...item, imagen_url: catalogPhoto(item), exhaustedOptions: availability.get(item.id), categoria: names[item.categoria_id] || 'Cafetería' }))); setReviews(opinions); setPromos(offers);
     } catch (error) { setNotice(`No pudimos cargar el menú: ${error.message}`); } finally { setLoading(false); }
   };
   useEffect(() => { load(); }, []);
@@ -289,7 +290,14 @@ function PrivateArea({ path, go, session, profile }) {
   };
   const salesTotal = sales.filter((sale) => sale.estado !== 'anulada').reduce((sum, sale) => sum + Number(sale.total || 0), 0), lowStock = products.filter((product) => Number(product.stock) <= Number(product.stock_minimo || 0));
   return <div className="dashboard"><aside className="sidebar"><Brand onClick={() => go('/')} /><div className="user-card"><b>{profile.nombre || session.user.email}</b><span>{admin ? 'Propietario' : 'Vendedor'}</span></div><nav>{navigation.map(([name,label,Icon]) => <button className={tab === name ? 'active' : ''} onClick={() => navTo(name)} key={name}><Icon /> <span>{label}</span></button>)}</nav><button className="logout" onClick={logout}><LogOut /> <span>Cerrar sesión</span></button></aside><main className="dashboard-main"><header className="dashboard-head"><div><span className="eyebrow">{admin ? 'CENTRO DE CONTROL' : 'PUNTO DE VENTA'}</span><h1>{navigation.find(([name]) => name === tab)?.[1]}</h1></div><button className="secondary-button" onClick={load}><RefreshCw className={loading ? 'spin' : ''} /> Actualizar</button></header>{error && <Alert text={error} />}{notice && <Toast text={notice} close={() => setNotice('')} />}
-    {tab === 'resumen' && <><div className="metric-grid"><Metric label="Ventas acumuladas" value={money(salesTotal)} /><Metric label="Pedidos activos" value={orders.filter((order) => !['entregado','cancelado'].includes(order.estado)).length} /><Metric label="Productos" value={products.length} /><Metric label="Stock bajo" value={lowStock.length} warning={lowStock.length > 0} /></div><Panel title="Pedidos recientes"><Orders rows={orders.slice(0, 8)} update={completeOrder} /></Panel></>}
+    {tab === 'resumen' && <>
+      <Panel title="Pantallas del local">
+        <div className="dashboard-screen-links">
+          <a className="primary-button" href="/kiosco" target="_blank" rel="noopener noreferrer">Abrir kiosco</a>
+          <a className="secondary-button" href="/turnos" target="_blank" rel="noopener noreferrer">Abrir pantalla de retiro</a>
+        </div>
+      </Panel>
+      <div className="metric-grid"><Metric label="Ventas acumuladas" value={money(salesTotal)} /><Metric label="Pedidos activos" value={orders.filter((order) => !['entregado','cancelado'].includes(order.estado)).length} /><Metric label="Productos" value={products.length} /><Metric label="Stock bajo" value={lowStock.length} warning={lowStock.length > 0} /></div><Panel title="Pedidos recientes"><Orders rows={orders.slice(0, 8)} update={completeOrder} /></Panel></>}
     {tab === 'pedidos' && <Panel title="Gestión de pedidos" subtitle="Los cambios aparecen en tiempo real."><Orders rows={orders} update={completeOrder} onPaid={load} /></Panel>}
     {tab === 'venta' && <PointOfSale products={products} done={() => { setNotice('Venta registrada correctamente.'); load(); }} />}
     {tab === 'inventario' && <Inventory products={products} admin={admin} done={load} notify={setNotice} />}
