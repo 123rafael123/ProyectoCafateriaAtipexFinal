@@ -1,3 +1,4 @@
+import { StoreHero, StoreHighlights, storefrontPhotos } from './StoreHighlights';
 import { KioskPayment, Pickup } from './Pickup';
 import { Kiosk } from './Kiosk';
 import { PointOfSale } from './PointOfSale';
@@ -72,6 +73,7 @@ function writeOrderStorage(key, value) {
 
 function Storefront({ go }) {
   const [detail, setDetail] = useState(null);
+  const [combo, setCombo] = useState(null);
   const [editingLine, setEditingLine] = useState(null);
   const inCart = (id) => cart.filter((item) => item.id === id).reduce((sum, item) => sum + item.cantidad, 0);
   const [products, setProducts] = useState([]), [promos, setPromos] = useState([]), [reviews, setReviews] = useState([]);
@@ -100,13 +102,17 @@ function Storefront({ go }) {
           const product = currentProducts.get(line.id);
           if (!product) return valid;
           const extras = (line.extras || []).map(({ id }) => (product.extras_web || []).find((extra) => extra.id === id));
-          if (extras.some((extra) => !extra)) return valid;
-          const precio = Number(product.precio) + extras.reduce((sum, extra) => sum + Number(extra.precio), 0);
-          return adjustCart(valid, { ...product, precio, extras, lineId: line.lineId }, line.cantidad);
+          if (extras.some((extra) => !extra && !(line.extras || []).some((old) => old.id && old.unidades === 0 && !product.extras_web?.some((option) => option.id === old.id)))) return valid;
+          const restored = extras.filter(Boolean);
+          for (const option of product.extras_web || []) {
+            if (option.seccion && option.predeterminado && !restored.some((current) => current.grupo === option.grupo)) restored.push(option);
+          }
+          const precio = Number(product.precio) + restored.reduce((sum, extra) => sum + Number(extra.precio), 0);
+          return adjustCart(valid, { ...product, precio, extras: restored, lineId: restored.length ? JSON.stringify([product.id, restored.map(({ id }) => id).sort()]) : line.lineId }, line.cantidad);
         }, []);
       });
       const names = Object.fromEntries(categories.map((item) => [item.id, item.nombre]));
-      setProducts(items.map((item) => ({ ...item, exhaustedOptions: availability.get(item.id), categoria: names[item.categoria_id] || 'Cafetería' }))); setReviews(opinions); setPromos(offers);
+      setProducts(items.map((item) => ({ ...item, imagen_url: item.imagen_url || storefrontPhotos[item.nombre], exhaustedOptions: availability.get(item.id), categoria: names[item.categoria_id] || 'Cafetería' }))); setReviews(opinions); setPromos(offers);
     } catch (error) { setNotice(`No pudimos cargar el menú: ${error.message}`); } finally { setLoading(false); }
   };
   useEffect(() => { load(); }, []);
@@ -120,6 +126,7 @@ function Storefront({ go }) {
   };
   const changeQty = (product, delta) => setCart((current) => adjustCart(current, product, delta));
   const closeDetail = () => {
+    setCombo(null);
     setDetail(null);
     if (editingLine) setCartOpen(true);
     setEditingLine(null);
@@ -132,7 +139,17 @@ function Storefront({ go }) {
     setDetail(product);
   };
   const saveDetail = (product) => {
-    if (editingLine) {
+    if (combo) {
+      const selected = [...combo.selected, product];
+      const next = combo.products[selected.length];
+      if (next) {
+        setCombo({ ...combo, selected });
+        setDetail(next);
+        return;
+      }
+      setCart((current) => selected.reduce((items, entry) => adjustCart(items, entry, 1), current));
+      setNotice(combo.title + ' se agregó al pedido.');
+    } else if (editingLine) {
       setCart((current) => {
         const withoutEdited = current.filter((item) => (item.lineId || item.id) !== (editingLine.lineId || editingLine.id));
         return adjustCart(withoutEdited, product, editingLine.cantidad);
@@ -143,7 +160,10 @@ function Storefront({ go }) {
     closeDetail();
   };
   return <div className="site-shell"><header className="site-header"><Brand onClick={() => go('/')} /><nav aria-label="Navegación principal"><a href="#menu">Menú</a><a href="#promos">Promociones</a><a href="#nosotros">Nosotros</a><a href="#ubicacion">Ubicación</a></nav><div className="header-actions"><button className="ghost-button" onClick={() => go('/login')}><LogIn /> Equipo</button><button className="cart-button" aria-haspopup="dialog" onClick={() => setCartOpen(true)} aria-label={`Abrir pedido con ${quantity} productos`}><ShoppingBag aria-hidden="true" /><span>{quantity}</span></button></div></header><main>
-    <section className="hero"><div className="hero-copy"><span className="eyebrow">CAFÉ DE ESPECIALIDAD · COCHABAMBA</span><h1>Un momento<br />para <em>volar.</em></h1><p>Sabores preparados al momento y un espacio que siempre te recibe.</p><a className="primary-button" href="#menu">Explorar el menú</a><div className="social-proof"><Star fill="currentColor" /> 4.9 · Un lugar para volver</div></div><div className="hero-brand"><img src="/assets/atipax-logo.png" alt="Logo de Atipax Cafetería" /><b>ATIPAX</b><span>Un café para volar</span></div></section>
+    <StoreHero />
+    <StoreHighlights products={products} inCart={inCart}
+      renderProduct={(product) => <ProductCard key={product.id} product={product} add={() => product.extras_web?.length ? setDetail(product) : add(product)} show={() => setDetail(product)} inCart={inCart(product.id)} />}
+      startCombo={(title, entries) => { setCombo({ title, products: entries, selected: [] }); setDetail(entries[0]); }} />
     {notice && <Toast text={notice} close={() => setNotice('')} />}
     <section id="promos" className="content-section"><SectionTitle eyebrow="PARA DISFRUTAR HOY" title="Promociones de la casa" /><div className="promo-grid">{promos.length ? promos.map((promo) => <article className="promo-card" key={promo.id}><span>{promo.descuento ? `${promo.descuento}% DE DESCUENTO` : 'ESPECIAL'}</span><h3>{promo.titulo}</h3><p>{promo.descripcion}</p>{promo.codigo && <small>Código: <b>{promo.codigo}</b></small>}</article>) : <article className="promo-card"><span>HECHO AL MOMENTO</span><h3>Tu pausa favorita</h3><p>Pregunta por la selección especial de hoy.</p></article>}</div></section>
     <section id="menu" className="content-section menu-section"><SectionTitle eyebrow="DE NUESTRA BARRA A TU MESA" title="Elige tu favorito" /><div className="menu-tools"><label className="search-box"><Search /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar café, postre…" /></label><div className="chips">{categories.map((name) => <button className={category === name ? 'active' : ''} onClick={() => setCategory(name)} key={name}>{name}</button>)}</div></div>{loading ? <SkeletonGrid /> : filtered.length ? <div className="product-grid">{filtered.map((product) => <ProductCard product={product} add={() => product.extras_web?.length ? setDetail(product) : add(product)} show={() => setDetail(product)} inCart={inCart(product.id)} key={product.id} />)}</div> : <Empty icon={Coffee} text="No encontramos productos con ese filtro." />}</section>
@@ -151,7 +171,7 @@ function Storefront({ go }) {
     <section id="ubicacion" className="content-section location"><div><SectionTitle eyebrow="TE ESPERAMOS" title="Encuéntranos" /><p>{STORE.address}{STORE.hours && ` · ${STORE.hours}`}</p>{STORE.phone && <a className="secondary-button" href={`https://wa.me/${STORE.phone}`} target="_blank" rel="noreferrer">Escribir por WhatsApp</a>}</div><div className="map-card"><MapPin /><b>{STORE.name}</b><span>{STORE.address}</span></div></section>
     <section className="content-section reviews"><SectionTitle eyebrow="VOCES DE NUESTRA COMUNIDAD" title="Lo que dicen nuestros clientes" /><div className="review-grid">{reviews.map((review) => <article key={review.id}><div className="stars">{'★'.repeat(review.puntuacion)}</div><p>“{review.comentario}”</p><b>{review.nombre_publico}</b></article>)}<ReviewForm notify={setNotice} /></div></section>
   </main><footer><Brand /><span>© 2026 Atipax Cafetería</span><a href="/login" onClick={(event) => { event.preventDefault(); go('/login'); }}>Acceso del equipo</a></footer>
-    {detail && <ProductDetails key={detail.id} product={detail} editing={editingLine} remaining={cartLimit(detail) - inCart(detail.id) + (editingLine?.cantidad || 0)}
+    {detail && <ProductDetails key={detail.id} product={detail} editing={editingLine} combo={combo} remaining={cartLimit(detail) - inCart(detail.id) + (editingLine?.cantidad || 0)}
       close={closeDetail} add={saveDetail} />}
     {lastOrder?.code && <section className="last-order" aria-label="Último pedido registrado">
       <Check aria-hidden="true" /><div><b>Último pedido registrado</b><p>Código <strong>{lastOrder.code}</strong> · {money(lastOrder.total)}</p>

@@ -1,0 +1,24 @@
+.atipax-hero { min-height:clamp(420px,65vh,650px); display:grid; align-items:center; color:#fff8ed; background:linear-gradient(90deg,#071923f5 0%,#071923cb 42%,#07192330 100%),url('/assets/carta-portada.jpg') center 53%/cover; }
+.atipax-hero>div { width:min(1180px,100%); margin:auto; padding:clamp(1.4rem,5vw,4rem); }
+.atipax-hero h1 { font:600 clamp(3rem,8vw,6.5rem)/.95 'Playfair Display',Georgia,serif; letter-spacing:-.05em; margin:1rem 0; }
+.atipax-hero span { color:#f7cc87; font-weight:750; }
+.atipax-hero p { max-width:34ch; font-size:1.14rem; }
+.atipax-hero .primary-button { color:#142b39; background:#f6cc8a; }
+.atipax-hero-link { display:inline-block; padding:.8rem; color:white; text-decoration:underline; text-underline-offset:.25em; }
+.atipax-favorites h2,.atipax-combos h2,.atipax-strip h2 { font:600 clamp(1.9rem,4vw,3rem)/1.12 'Playfair Display',Georgia,serif; }
+.atipax-combo-grid { display:grid; gap:1rem; grid-template-columns:repeat(auto-fit,minmax(min(100%,390px),1fr)); }
+.atipax-combo-grid article { display:grid; grid-template-columns:35% minmax(0,1fr); overflow:hidden; border-radius:1.2rem; background:#f7ecdb; }
+.atipax-combo-grid img { width:100%; height:100%; min-height:180px; object-fit:cover; }
+.atipax-combo-grid article>div { padding:1rem; }
+.atipax-combo-grid h3 { margin:0 0 .45rem; }
+.atipax-strip { display:grid; grid-template-columns:1fr 1fr; background:#102f40; color:#fff8ed; }
+.atipax-strip img { width:100%; height:100%; max-height:420px; object-fit:cover; }
+.atipax-strip>div { align-self:center; padding:clamp(1.5rem,5vw,4rem); }
+.product-details .product-option-group { padding:.6rem .75rem .75rem; border:1px solid #d7e6e9; border-radius:.85rem; background:#f6faf9; }
+.product-details .product-option-group legend { padding:0 .35rem; color:#153c4e; }
+.product-option-tiles { display:flex; flex-wrap:wrap; gap:.45rem; }
+.product-option-tiles button { display:inline-flex; align-items:center; gap:.4rem; min-height:44px; border:1px solid #c4d7df; border-radius:.6rem; background:#fff; color:#153c4e; padding:.45rem .65rem; text-align:left; font:inherit; }
+.product-option-tiles button[aria-pressed=true] { border-color:#24758a; background:#d4edf0; color:#124658; font-weight:750; }
+.product-option-tiles small { color:#285a68; }
+.atipax-combo-step { color:#17667d; font-weight:700; margin-bottom:.5rem; }
+@media(max-width:600px) { .atipax-strip { grid-template-columns:1fr; } .atipax-strip img { height:210px; } .atipax-hero { background-position:62% center; } }

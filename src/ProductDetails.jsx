@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { X } from 'lucide-react';
+import { Check, X } from 'lucide-react';
 import { money } from './lib/format';
 
-export function ProductDetails({ product, editing, remaining, close, add }) {
+export function ProductDetails({ product, editing, combo, remaining, close, add }) {
   const dialog = useRef(null);
   const options = product.extras_web || [];
   const exhausted = new Set(product.exhaustedOptions || []);
@@ -36,8 +36,29 @@ export function ProductDetails({ product, editing, remaining, close, add }) {
         <button className="icon-button product-details__close" aria-label="Cerrar ficha" onClick={close}><X /></button>
         <span className="eyebrow">{product.categoria}</span>
         <h2 id="product-details-title">{product.nombre}</h2>
+        {combo && <p className="atipax-combo-step">{combo.title} · {combo.selected.length + 1} de {combo.products.length}</p>}
         {product.descripcion && <p>{product.descripcion}</p>}
+        {Array.from(Map.groupBy(Array.from(groups.values()).filter((group) => group[0].seccion), (group) => group[0].seccion), ([section, groupsInSection]) =>
+          <fieldset className="product-option-group" key={section} disabled={blocked}>
+            <legend>{section}</legend>
+            {groupsInSection.map((group) => {
+              const choices = group.filter((option) => !exhausted.has(option.id)).sort((a,b) => a.unidades-b.unidades);
+              const chosen = choices.find((option) => selected.includes(option.id));
+              const index = choices.indexOf(chosen);
+              const label = group[0].variante;
+              return <div className="sugar-picker" key={group[0].grupo}>
+                <span>{label} · {chosen?.unidades ?? 0}</span>
+                <button type="button" aria-label={'Quitar una porción de ' + label} disabled={index <= 0}
+                  onClick={() => selectGroup(group, choices[index - 1])}>−</button>
+                <button type="button" aria-label={'Agregar una porción de ' + label} disabled={index < 0 || index >= choices.length - 1}
+                  onClick={() => selectGroup(group, choices[index + 1])}>+</button>
+                <strong aria-live="polite">+{money(chosen?.precio)}</strong>
+              </div>;
+            })}
+          </fieldset>
+        )}
         {Array.from(groups, ([name, group]) => {
+          if (group[0].seccion) return null;
           const chosen = group.find((option) => selected.includes(option.id) && !exhausted.has(option.id));
           if (!chosen) return <p key={name}>{name} · Sin opciones disponibles</p>;
           const variants = Map.groupBy(group.filter((option) => !exhausted.has(option.id)), (option) => option.variante || option.nombre);
@@ -46,14 +67,15 @@ export function ProductDetails({ product, editing, remaining, close, add }) {
           const index = quantities.indexOf(chosen);
           return <fieldset className="product-option-group" key={name} disabled={blocked}>
             <legend>{name}</legend>
-            <select aria-label={name} value={variant} onChange={(event) => {
-              const choices = variants.get(event.target.value);
-              selectGroup(group, choices.find((option) => option.unidades === chosen.unidades) || choices[0]);
-            }}>
-              {Array.from(variants, ([label, choices]) => <option key={label} value={label}>
-                {label}{choices.length === 1 && Number(choices[0].precio) > 0 ? ' +' + money(choices[0].precio) : ''}
-              </option>)}
-            </select>
+            <div className="product-option-tiles" role="group" aria-label={name}>
+              {Array.from(variants, ([label, choices]) => {
+                const next = choices.find((option) => option.unidades === chosen.unidades) || choices[0];
+                return <button type="button" key={label} aria-pressed={label === variant} onClick={() => selectGroup(group, next)}>
+                  {label === variant && <Check aria-hidden="true" />}<span>{label}</span>
+                  {Number(next.precio) > 0 && <small>+{money(next.precio)}</small>}
+                </button>;
+              })}
+            </div>
             {quantities.length > 1 && <div className="sugar-picker">
               <span>{chosen.unidades} {name === 'Shots extra' ? 'shots' : 'porciones'}</span>
               <button type="button" aria-label={'Reducir cantidad de ' + variant} disabled={index < 1} onClick={() => selectGroup(group, quantities[index - 1])}>−</button>

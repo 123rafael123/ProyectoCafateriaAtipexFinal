@@ -1,3 +1,4 @@
+import { Armchair, Banknote, QrCode, Pencil, ChevronLeft } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Check, Coffee, IceCreamCone, Sandwich, CakeSlice, CupSoda, ShoppingBag, Utensils } from 'lucide-react';
 import { ProductDetails } from './ProductDetails';
@@ -165,29 +166,66 @@ export function Kiosk() {
         <ShoppingBag /> Ver pedido · {count}<strong>{money(cartTotal(cart))}</strong>
       </button></footer>
     </section>}
-    {stage === 'confirmar' && <section className="kiosk-checkout">
-      <button type="button" disabled={sending} onClick={() => { setError(''); setStage('menu'); }}>Volver a la carta</button>
-      <h1>Tu pedido</h1>
-      <ul>{cart.map((item) => <li key={item.lineId || item.id}>
-        <div><b>{item.nombre}</b>{item.extras?.length > 0 && <p>{item.extras.map((extra) => extra.nombre).join(' · ')}</p>}
-          {item.extras_web?.length > 0 && <button type="button" disabled={sending} onClick={() =>
-            setDetail({ product: products.find((product) => product.id === item.id) || item, editing: item })}>Editar opciones</button>}</div>
-        <div className="kiosk-quantity">
-          <button type="button" disabled={sending} aria-label={'Quitar uno de ' + item.nombre} onClick={() => change(item, -1)}>−</button>
-          <strong>{item.cantidad}</strong>
-          <button type="button" disabled={sending || units(item.id) >= cartLimit(item)} aria-label={'Agregar uno de ' + item.nombre} onClick={() => change(item, 1)}>+</button>
-        </div><strong>{money(item.precio * item.cantidad)}</strong>
-      </li>)}</ul>
-      <form onSubmit={submit}>
-        {mode === 'mesa' && <label>Mesa (opcional)<input type="number" min="1" max="999" inputMode="numeric" value={table} disabled={sending}
-          onChange={(event) => { request.current = null; setTable(event.target.value); }} /></label>}
-        <fieldset><legend>¿Cómo vas a pagar en caja?</legend>
-          <label><input type="radio" name="payment" checked={paymentMethod === 'qr'} disabled={sending} onChange={() => setPaymentMethod('qr')} /> QR bancario</label>
-          <label><input type="radio" name="payment" checked={paymentMethod === 'efectivo'} disabled={sending} onChange={() => setPaymentMethod('efectivo')} /> Efectivo</label>
-        </fieldset>
-        {error && <p role="alert">{error}</p>}
-        <button className="kiosk-primary" disabled={sending || !count}>{sending ? 'Enviando…' : 'Confirmar pedido · ' + money(cartTotal(cart))}</button>
-      </form>
+    {stage === 'confirmar' && <section className="kiosk-checkout kiosk-review">
+      <button className="kiosk-back" type="button" disabled={sending} onClick={() => { setError(''); setStage('menu'); }}>
+        <ChevronLeft aria-hidden="true" /> Volver a la carta
+      </button>
+      <header className="kiosk-review-heading">
+        <span className="kiosk-service">{mode === 'mesa' ? <Armchair /> : <ShoppingBag />}{mode === 'mesa' ? 'Comer aquí' : 'Para llevar'}</span>
+        <h1>Tu pedido</h1>
+      </header>
+      <div className="kiosk-review-layout">
+        <div className="kiosk-review-items">
+          <h2>En tu pedido <small>{count} {count === 1 ? 'producto' : 'productos'}</small></h2>
+          {!count && <p>Tu pedido está vacío.</p>}
+          <ul>{cart.map((item) => {
+            const extras = (item.extras || []).filter((extra) => extra.unidades !== 0 && !/^sin /i.test(extra.nombre));
+            return <li key={item.lineId || item.id}>
+              <div className="kiosk-item-photo">{item.imagen_url ? <img src={item.imagen_url} alt="" /> : <Coffee aria-hidden="true" />}</div>
+              <div className="kiosk-item-copy"><b>{item.nombre}</b>
+                {extras.length > 0 && <div className="kiosk-item-extras">{extras.map((extra) =>
+                  <span key={extra.id}>{extra.nombre.replace(/^.*? · /, '')}</span>)}</div>}
+                {item.extras_web?.length > 0 && <button className="kiosk-edit" type="button" disabled={sending} onClick={() =>
+                  setDetail({ product: products.find((product) => product.id === item.id) || item, editing: item })}>
+                  <Pencil aria-hidden="true" /> Editar opciones
+                </button>}
+              </div>
+              <div className="kiosk-item-cost">
+                <strong>{money(item.precio * item.cantidad)}</strong>
+                <div className="kiosk-quantity">
+                  <button type="button" disabled={sending} aria-label={'Quitar uno de ' + item.nombre} onClick={() => change(item, -1)}>−</button>
+                  <b>{item.cantidad}</b>
+                  <button type="button" disabled={sending || units(item.id) >= cartLimit(item)} aria-label={'Agregar uno de ' + item.nombre} onClick={() => change(item, 1)}>+</button>
+                </div>
+              </div>
+            </li>;
+          })}</ul>
+        </div>
+        <form className="kiosk-review-summary" onSubmit={submit}>
+          {mode === 'mesa' && <div className="kiosk-table-card">
+            <span className="kiosk-choice-icon"><Armchair aria-hidden="true" /></span>
+            <div><label htmlFor="kiosk-table">Número de mesa <small>Opcional</small></label>
+              <input id="kiosk-table" type="number" min="1" max="999" inputMode="numeric" placeholder="Ej. 4" value={table} disabled={sending}
+                onChange={(event) => { request.current = null; setTable(event.target.value); }} />
+            </div>
+          </div>}
+          <fieldset className="kiosk-payment-options" disabled={sending}>
+            <legend>Pago en caja</legend>
+            {[
+              { id: 'qr', title: 'QR bancario', description: 'Escanea el QR del negocio', Icon: QrCode },
+              { id: 'efectivo', title: 'Efectivo', description: 'Paga al presentar tu código', Icon: Banknote },
+            ].map(({ id, title, description, Icon }) => <label className="kiosk-payment-option" key={id}>
+              <input type="radio" name="payment" checked={paymentMethod === id} onChange={() => setPaymentMethod(id)} />
+              <span className="kiosk-choice-icon"><Icon aria-hidden="true" /></span>
+              <span><b>{title}</b><small>{description}</small></span>
+              <span className="kiosk-payment-check" aria-hidden="true"><Check /></span>
+            </label>)}
+          </fieldset>
+          <div className="kiosk-review-total"><span>Total a pagar</span><strong>{money(cartTotal(cart))}</strong></div>
+          {error && <p className="alert" role="alert">{error}</p>}
+          <button className="kiosk-primary" disabled={sending || !count}>{sending ? 'Enviando…' : 'Confirmar pedido'}</button>
+        </form>
+      </div>
     </section>}
     {stage === 'listo' && <section className="kiosk-receipt"><Check /><h1>Pedido recibido</h1>
       <p>Tu número</p><strong>{receipt.code}</strong>
