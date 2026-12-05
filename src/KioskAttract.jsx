@@ -1,9 +1,10 @@
+import { sitePath } from './lib/sitePaths.js';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, Hand } from 'lucide-react';
 
 const clips = [
-  { video: '/assets/kiosco-cafe.mp4', poster: '/assets/kiosco-cafe.jpg' },
-  { video: '/assets/kiosco-productos.mp4', poster: '/assets/productos/caprese.jpg' },
+  { video: sitePath('/assets/kiosco-cafe.mp4'), poster: sitePath('/assets/kiosco-cafe.jpg') },
+  { video: sitePath('/assets/kiosco-productos.mp4'), poster: sitePath('/assets/productos/caprese.jpg') },
 ];
 
 export function KioskAttract({ onWake }) {

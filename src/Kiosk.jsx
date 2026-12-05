@@ -1,3 +1,4 @@
+import { assetPath } from './lib/sitePaths.js';
 import { KioskVoice } from './KioskVoice';
 import { KioskAttract } from './KioskAttract';
 import { KioskWelcome } from './KioskWelcome';
@@ -23,7 +24,7 @@ async function loadMenu() {
     loadAvailability(),
   ]);
   const names = new Map(categories.map((category) => [category.id, category.nombre]));
-  return products.map((product) => ({ ...product, imagen_url: catalogPhoto(product), categoria: names.get(product.categoria_id) || 'Cafetería',
+  return products.map((product) => ({ ...product, imagen_url: assetPath(catalogPhoto(product)), categoria: names.get(product.categoria_id) || 'Cafetería',
     exhaustedOptions: availability.get(product.id) }));
 }
 

@@ -1,3 +1,4 @@
+import { sitePath } from './lib/sitePaths.js';
 import { SaleReceipt } from './SaleReceipt';
 import { useEffect, useState } from 'react';
 import { supabase, unwrap } from './lib/supabase';
@@ -18,7 +19,7 @@ export function Pickup() {
     return () => { active = false; clearInterval(interval); };
   }, []);
   return <main className="kiosk">
-    <header className="kiosk-header"><img src="/assets/atipax-mark.png" alt="" /><strong>ATIPAX <span>CAFETERÍA</span></strong></header>
+    <header className="kiosk-header"><img src={sitePath('/assets/atipax-mark.png')} alt="" /><strong>ATIPAX <span>CAFETERÍA</span></strong></header>
     <section className="kiosk-menu">
       <h1>Retiro de pedidos</h1>
       {error && <p role="alert">{error}</p>}

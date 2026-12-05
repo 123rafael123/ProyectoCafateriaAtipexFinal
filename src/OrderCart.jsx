@@ -1,3 +1,4 @@
+import { sitePath } from './lib/sitePaths.js';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Check, Coffee, Minus, Plus, ShoppingBag, Trash2, X } from 'lucide-react';
 import { cartLimit, cartTotal, money, normalizeCart } from './lib/format.js';
@@ -159,7 +160,7 @@ export function OrderCart({ open, items, ready, onClose, onBrowse, onChangeQuant
           <span><Check aria-hidden="true" /></span>
           <p>{receipt.delivery === 'mesa' ? 'Muestra este código al equipo.' : 'Guarda el código para recoger tu pedido.'}</p>
           {receipt.code && <div className="order-cart__code"><span>Código de pedido</span><strong>{receipt.code}</strong></div>}
-          {receipt.token && <a className="secondary-button" href={`/pedido#${receipt.token}`}>Seguir mi pedido</a>}
+          {receipt.token && <a className="secondary-button" href={sitePath(`/pedido#${receipt.token}`)}>Seguir mi pedido</a>}
           <p className="order-cart__receipt-total">Total <strong>{money(receipt.total)}</strong></p>
         </div>}
       </div>

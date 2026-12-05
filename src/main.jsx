@@ -1,3 +1,4 @@
+import { assetPath, currentRoute, publicDemo, sitePath } from './lib/sitePaths.js';
 import { SaleReceipt } from './SaleReceipt';
 import { DeliveryDispatch, StaffMobile } from './StaffMobile';
 import { catalogPhoto } from './lib/catalogPhotos';
@@ -35,9 +36,9 @@ const STORE = {
 };
 
 function useRoute() {
-  const [path, setPath] = useState(location.pathname);
-  useEffect(() => { const update = () => setPath(location.pathname); addEventListener('popstate', update); return () => removeEventListener('popstate', update); }, []);
-  const go = (next) => { history.pushState({}, '', next); setPath(next); scrollTo({ top: 0, behavior: 'smooth' }); };
+  const [path, setPath] = useState(currentRoute);
+  useEffect(() => { const update = () => setPath(currentRoute()); addEventListener('popstate', update); return () => removeEventListener('popstate', update); }, []);
+  const go = (next) => { history.pushState({}, '', sitePath(next)); setPath(next); scrollTo({ top: 0, behavior: 'smooth' }); };
   return [path, go];
 }
 
@@ -61,6 +62,7 @@ function App() {
   }, [userId]);
   if (!ready) return <LoadingScreen />;
   if (path === '/kiosco' || path === '/kiosco/') return <Kiosk />;
+  if (publicDemo && path !== '/') return <Gate title="Versión de demostración" action={() => go('/')} />;
   if (path === '/turnos' || path === '/turnos/') return <Pickup />;
   if (path === '/pedido') return <OrderTracking />;
   if (path === '/activar-cuenta') return <ActivateAccount go={go} session={session} />;
@@ -136,7 +138,7 @@ function Storefront({ go }) {
         }, []);
       });
       const names = Object.fromEntries(categories.map((item) => [item.id, item.nombre]));
-      setProducts(items.map((item) => ({ ...item, imagen_url: catalogPhoto(item), exhaustedOptions: availability.get(item.id), categoria: names[item.categoria_id] || 'Cafetería' }))); setReviews(opinions); setPromos(offers);
+      setProducts(items.map((item) => ({ ...item, imagen_url: assetPath(catalogPhoto(item)), exhaustedOptions: availability.get(item.id), categoria: names[item.categoria_id] || 'Cafetería' }))); setReviews(opinions); setPromos(offers);
     } catch (error) { setNotice(`No pudimos cargar el menú: ${error.message}`); } finally { setLoading(false); }
   };
   useEffect(() => { load(); }, []);
@@ -183,7 +185,7 @@ function Storefront({ go }) {
     }
     closeDetail();
   };
-  return <div className="site-shell"><header className="site-header"><Brand onClick={() => go('/')} /><nav aria-label="Navegación principal"><a href="#menu">Menú</a><a href="#promos">Promociones</a><a href="#nosotros">Nosotros</a><a href="#ubicacion">Ubicación</a></nav><div className="header-actions"><button className="ghost-button" onClick={() => go('/login')}><LogIn /> Equipo</button><button className="cart-button" aria-haspopup="dialog" onClick={() => setCartOpen(true)} aria-label={`Abrir pedido con ${quantity} productos`}><ShoppingBag aria-hidden="true" /><span>{quantity}</span></button></div></header><main>
+  return <div className="site-shell">{publicDemo && <p role="note" className="status-card">Demostración de Atipax · Los pedidos y pagos reales están deshabilitados. <a href={sitePath('/kiosco/')}>Abrir kiosco</a></p>}<header className="site-header"><Brand onClick={() => go('/')} /><nav aria-label="Navegación principal"><a href="#menu">Menú</a><a href="#promos">Promociones</a><a href="#nosotros">Nosotros</a><a href="#ubicacion">Ubicación</a></nav><div className="header-actions"><button className="ghost-button" onClick={() => go('/login')}><LogIn /> Equipo</button><button className="cart-button" aria-haspopup="dialog" onClick={() => setCartOpen(true)} aria-label={`Abrir pedido con ${quantity} productos`}><ShoppingBag aria-hidden="true" /><span>{quantity}</span></button></div></header><main>
     <StoreHero />
     <StoreHighlights products={products} inCart={inCart}
       renderProduct={(product) => <ProductCard key={product.id} product={product} add={() => product.extras_web?.length ? setDetail(product) : add(product)} show={() => setDetail(product)} inCart={inCart(product.id)} />}
@@ -191,15 +193,15 @@ function Storefront({ go }) {
     {notice && <Toast text={notice} close={() => setNotice('')} />}
     <section id="promos" className="content-section"><SectionTitle eyebrow="PARA DISFRUTAR HOY" title="Promociones de la casa" /><div className="promo-grid">{promos.length ? promos.map((promo) => <article className="promo-card" key={promo.id}><span>{promo.descuento ? `${promo.descuento}% DE DESCUENTO` : 'ESPECIAL'}</span><h3>{promo.titulo}</h3><p>{promo.descripcion}</p>{promo.codigo && <small>Código: <b>{promo.codigo}</b></small>}</article>) : <article className="promo-card"><span>HECHO AL MOMENTO</span><h3>Tu pausa favorita</h3><p>Pregunta por la selección especial de hoy.</p></article>}</div></section>
     <section id="menu" className="content-section menu-section"><SectionTitle eyebrow="DE NUESTRA BARRA A TU MESA" title="Elige tu favorito" /><div className="menu-tools"><label className="search-box"><Search /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar café, postre…" /></label><div className="chips">{categories.map((name) => <button className={category === name ? 'active' : ''} onClick={() => setCategory(name)} key={name}>{name}</button>)}</div></div>{loading ? <SkeletonGrid /> : filtered.length ? <div className="product-grid">{filtered.map((product) => <ProductCard product={product} add={() => product.extras_web?.length ? setDetail(product) : add(product)} show={() => setDetail(product)} inCart={inCart(product.id)} key={product.id} />)}</div> : <Empty icon={Coffee} text="No encontramos productos con ese filtro." />}</section>
-    <section id="nosotros" className="story-section"><img src="/assets/ambiente.jpg" alt="Ambiente interior de Atipax Cafetería" /><div><span className="eyebrow">NUESTRA CASA</span><h2>Los mejores momentos no tienen prisa.</h2><p>En Atipax creemos que un buen café cambia el ritmo del día. Ven por tu favorito, quédate por el momento.</p><div className="facts"><span>{STORE.hours}</span><span>{STORE.address}</span></div></div></section>
+    <section id="nosotros" className="story-section"><img src={sitePath('/assets/ambiente.jpg')} alt="Ambiente interior de Atipax Cafetería" /><div><span className="eyebrow">NUESTRA CASA</span><h2>Los mejores momentos no tienen prisa.</h2><p>En Atipax creemos que un buen café cambia el ritmo del día. Ven por tu favorito, quédate por el momento.</p><div className="facts"><span>{STORE.hours}</span><span>{STORE.address}</span></div></div></section>
     <section id="ubicacion" className="content-section location"><div><SectionTitle eyebrow="TE ESPERAMOS" title="Encuéntranos" /><p>{STORE.address}{STORE.hours && ` · ${STORE.hours}`}</p>{STORE.phone && <a className="secondary-button" href={`https://wa.me/${STORE.phone}`} target="_blank" rel="noreferrer">Escribir por WhatsApp</a>}</div><div className="map-card"><MapPin /><b>{STORE.name}</b><span>{STORE.address}</span></div></section>
     <section className="content-section reviews"><SectionTitle eyebrow="VOCES DE NUESTRA COMUNIDAD" title="Lo que dicen nuestros clientes" /><div className="review-grid">{reviews.map((review) => <article key={review.id}><div className="stars">{'★'.repeat(review.puntuacion)}</div><p>“{review.comentario}”</p><b>{review.nombre_publico}</b></article>)}<ReviewForm notify={setNotice} /></div></section>
-  </main><footer><Brand /><span>© 2026 Atipax Cafetería</span><a href="/login" onClick={(event) => { event.preventDefault(); go('/login'); }}>Acceso del equipo</a></footer>
+  </main><footer><Brand /><span>© 2026 Atipax Cafetería</span><a href={sitePath('/login')} onClick={(event) => { event.preventDefault(); go('/login'); }}>Acceso del equipo</a></footer>
     {detail && <ProductDetails key={detail.id} product={detail} editing={editingLine} combo={combo} remaining={cartLimit(detail) - inCart(detail.id) + (editingLine?.cantidad || 0)}
       close={closeDetail} add={saveDetail} />}
     {lastOrder?.code && <section className="last-order" aria-label="Último pedido registrado">
       <Check aria-hidden="true" /><div><b>Último pedido registrado</b><p>Código <strong>{lastOrder.code}</strong> · {money(lastOrder.total)}</p>
-        {lastOrder.token && <a className="secondary-button" href={`/pedido#${lastOrder.token}`}>Seguir mi pedido</a>}</div>
+        {lastOrder.token && <a className="secondary-button" href={sitePath(`/pedido#${lastOrder.token}`)}>Seguir mi pedido</a>}</div>
     </section>}
     {quantity > 0 && <button className="mobile-order-button" type="button" aria-haspopup="dialog" onClick={() => setCartOpen(true)}>
       <ShoppingBag aria-hidden="true" /><span>Ver pedido · {quantity}</span><strong>{money(cartTotal(cart))}</strong>
@@ -246,7 +248,7 @@ function Login({ go }) {
     setRecoveryNotice('');
     try {
       const { error: recoveryError } = await supabase.auth.resetPasswordForEmail(email, {
-        redirectTo: new URL('/activar-cuenta', location.origin).href,
+        redirectTo: new URL(sitePath('/activar-cuenta'), location.origin).href,
       });
       if (recoveryError) throw recoveryError;
       setRecoveryNotice('Si el correo está registrado, recibirás un enlace para crear tu contraseña. Ábrelo en este equipo.');
@@ -255,7 +257,7 @@ function Login({ go }) {
     } finally { setSending(false); }
   };
   const submit = async (event) => { event.preventDefault(); if (!supabase) return setError('Configura las variables de Supabase.'); setSending(true); setError(''); const form = new FormData(event.currentTarget); const { data, error: authError } = await supabase.auth.signInWithPassword({ email: form.get('email'), password: form.get('password') }); if (authError) { setSending(false); return setError(authError.message); } const { data: userProfile } = await supabase.from('perfiles_web').select('*').eq('user_id', data.user.id).maybeSingle(); if (!userProfile?.activo || !homeForRole(userProfile.rol)) { await supabase.auth.signOut(); setSending(false); return setError('Tu usuario no tiene un perfil activo.'); } await supabase.rpc('web_registrar_auditoria', { p_accion: 'inicio_sesion', p_entidad: 'sesion', p_detalle: { canal: 'web' } }); go(homeForRole(userProfile.rol)); };
-  return <div className="auth-page"><button className="back-button" onClick={() => go('/')}>Volver a la tienda</button><form className="auth-card" onSubmit={recovering ? requestRecovery : submit}><img src="/assets/atipax-mark.png" alt="Atipax" /><span className="eyebrow">ACCESO PARA EL EQUIPO</span><h1>{recovering ? 'Crear una contraseña' : 'Bienvenido'}</h1><p>{recovering ? 'Pide un enlace nuevo para activar o recuperar tu acceso.' : 'Ingresa con tu cuenta del equipo.'}</p><label>Correo<input name="email" type="email" required autoComplete="username" /></label>{!recovering && <label>Contraseña<input name="password" type="password" required autoComplete="current-password" /></label>}{error && <Alert text={error} />}<button className="primary-button wide" disabled={sending}>{sending ? 'Cargando…' : recovering ? 'Enviar enlace' : 'Iniciar sesión'}</button>{recoveryNotice && <p role="status">{recoveryNotice}</p>}<button className="ghost-button" type="button" disabled={sending} onClick={() => { setRecovering(!recovering); setError(''); setRecoveryNotice(''); }}>{recovering ? 'Volver a iniciar sesión' : 'Crear o recuperar mi contraseña'}</button></form></div>;
+  return <div className="auth-page"><button className="back-button" onClick={() => go('/')}>Volver a la tienda</button><form className="auth-card" onSubmit={recovering ? requestRecovery : submit}><img src={sitePath('/assets/atipax-mark.png')} alt="Atipax" /><span className="eyebrow">ACCESO PARA EL EQUIPO</span><h1>{recovering ? 'Crear una contraseña' : 'Bienvenido'}</h1><p>{recovering ? 'Pide un enlace nuevo para activar o recuperar tu acceso.' : 'Ingresa con tu cuenta del equipo.'}</p><label>Correo<input name="email" type="email" required autoComplete="username" /></label>{!recovering && <label>Contraseña<input name="password" type="password" required autoComplete="current-password" /></label>}{error && <Alert text={error} />}<button className="primary-button wide" disabled={sending}>{sending ? 'Cargando…' : recovering ? 'Enviar enlace' : 'Iniciar sesión'}</button>{recoveryNotice && <p role="status">{recoveryNotice}</p>}<button className="ghost-button" type="button" disabled={sending} onClick={() => { setRecovering(!recovering); setError(''); setRecoveryNotice(''); }}>{recovering ? 'Volver a iniciar sesión' : 'Crear o recuperar mi contraseña'}</button></form></div>;
 }
 
 function ActivateAccount({ go, session }) {
@@ -282,7 +284,7 @@ function ActivateAccount({ go, session }) {
   };
 
   return <div className="auth-page"><form className="auth-card" onSubmit={submit}>
-    <img src="/assets/atipax-mark.png" alt="Atipax" />
+    <img src={sitePath('/assets/atipax-mark.png')} alt="Atipax" />
     <h1>Elige tu contraseña</h1>
     <label>Contraseña nueva<input name="password" type="password" required minLength="10" autoComplete="new-password" /></label>
     <label>Repite la contraseña<input name="confirm" type="password" required minLength="10" autoComplete="new-password" /></label>
@@ -317,7 +319,7 @@ function PrivateArea({ path, go, session, profile }) {
         <h1>{navigation.find(([name]) => name === tab)?.[1]}</h1>
       </div>
       <div className="dashboard-head-actions">
-        <a className="primary-button" href="/kiosco" target="_blank" rel="noopener noreferrer">
+        <a className="primary-button" href={sitePath('/kiosco')} target="_blank" rel="noopener noreferrer">
           <Monitor aria-hidden="true" /> Abrir kiosco
         </a>
         <button className="secondary-button" onClick={load} aria-label="Actualizar">
@@ -328,7 +330,7 @@ function PrivateArea({ path, go, session, profile }) {
     {tab === 'resumen' && <>
       <Panel title="Pantallas del local">
         <div className="dashboard-screen-links">
-          <a className="secondary-button" href="/turnos" target="_blank" rel="noopener noreferrer">Abrir pantalla de retiro</a>
+          <a className="secondary-button" href={sitePath('/turnos')} target="_blank" rel="noopener noreferrer">Abrir pantalla de retiro</a>
         </div>
       </Panel>
       <div className="metric-grid"><Metric label="Ventas acumuladas" value={money(salesTotal)} /><Metric label="Pedidos activos" value={orders.filter((order) => !['entregado','cancelado'].includes(order.estado)).length} /><Metric label="Productos" value={products.length} /><Metric label="Stock bajo" value={lowStock.length} warning={lowStock.length > 0} /></div><Panel title="Pedidos recientes"><Orders rows={orders.slice(0, 8)} update={completeOrder} /></Panel></>}
@@ -810,12 +812,12 @@ function DataTable({ rows, fields, action }) { return rows?.length ? <div classN
 function Panel({ title, subtitle, action, children }) { return <section className="panel"><header><div><h2>{title}</h2>{subtitle && <p>{subtitle}</p>}</div>{action}</header>{children}</section>; }
 function Metric({ label, value, warning }) { return <article className={`metric ${warning ? 'warning' : ''}`}><span>{label}</span><b>{value}</b></article>; }
 function SectionTitle({ eyebrow, title }) { return <div className="section-title"><span className="eyebrow">{eyebrow}</span><h2>{title}</h2></div>; }
-function Brand({ onClick }) { return <button className="brand" onClick={onClick}><img src="/assets/atipax-mark.png" alt="" /><span>ATIPAX<small>CAFETERÍA</small></span></button>; }
+function Brand({ onClick }) { return <button className="brand" onClick={onClick}><img src={sitePath('/assets/atipax-mark.png')} alt="" /><span>ATIPAX<small>CAFETERÍA</small></span></button>; }
 function Empty({ icon: Icon, text }) { return <div className="empty"><Icon /><p>{text}</p></div>; }
 function Alert({ text }) { return <div className="alert" role="alert">{text}</div>; }
 function Toast({ text, close }) { useEffect(() => { const id = setTimeout(close, 4500); return () => clearTimeout(id); }, [text]); return <div className="toast" role="status"><Check />{text}<button onClick={close}><X /></button></div>; }
-function Gate({ title, action }) { return <div className="auth-page"><div className="auth-card"><img src="/assets/atipax-mark.png" alt="Atipax" /><h1>{title}</h1><button className="primary-button" onClick={action}>Continuar</button></div></div>; }
-function LoadingScreen() { return <div className="loading-screen"><img src="/assets/atipax-mark.png" alt="" /><span>Cargando Atipax…</span></div>; }
+function Gate({ title, action }) { return <div className="auth-page"><div className="auth-card"><img src={sitePath('/assets/atipax-mark.png')} alt="Atipax" /><h1>{title}</h1><button className="primary-button" onClick={action}>Continuar</button></div></div>; }
+function LoadingScreen() { return <div className="loading-screen"><img src={sitePath('/assets/atipax-mark.png')} alt="" /><span>Cargando Atipax…</span></div>; }
 function SkeletonGrid() { return <div className="product-grid">{[1,2,3,4].map((item) => <div className="skeleton" key={item} />)}</div>; }
 
 createRoot(document.getElementById('root')).render(<React.StrictMode><App /></React.StrictMode>);

@@ -1,9 +1,10 @@
+import { sitePath } from './lib/sitePaths.js';
 import { useLayoutEffect, useRef } from 'react';
 import { ArrowRight, ShoppingBag, Utensils } from 'lucide-react';
 
 const modes = [
-  { id: 'recoger', label: 'Para llevar', description: 'Recoge en el mostrador', image: '/assets/productos/pollo-pesto.jpg', Icon: ShoppingBag },
-  { id: 'mesa', label: 'Comer aquí', description: 'Disfruta en el local', image: '/assets/atipax-capuchino.jpg', Icon: Utensils },
+  { id: 'recoger', label: 'Para llevar', description: 'Recoge en el mostrador', image: sitePath('/assets/productos/pollo-pesto.jpg'), Icon: ShoppingBag },
+  { id: 'mesa', label: 'Comer aquí', description: 'Disfruta en el local', image: sitePath('/assets/atipax-capuchino.jpg'), Icon: Utensils },
 ];
 
 export function KioskWelcome({ onStart }) {

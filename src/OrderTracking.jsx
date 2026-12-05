@@ -1,3 +1,4 @@
+import { sitePath } from './lib/sitePaths.js';
 import React, { useEffect, useState } from 'react';
 import { supabase } from './lib/supabase.js';
 import { money, orderStatus } from './lib/format.js';
@@ -31,7 +32,7 @@ export function OrderTracking() {
   const steps = delivery ? deliverySteps : pickupSteps;
   const deliveryLabel = delivery ? 'Entrega a domicilio' : order?.entrega === 'mesa' ? 'En el local' : 'Para recoger';
   return <main className="auth-page"><section className="auth-card" aria-labelledby="tracking-title">
-    <img src="/assets/atipax-mark.png" alt="Atipax" />
+    <img src={sitePath('/assets/atipax-mark.png')} alt="Atipax" />
     <h1 id="tracking-title">Estado de tu pedido</h1>
     {order && <>
       <p aria-live="polite"><strong>{orderStatus[order.estado] || order.estado}</strong> · Código {order.code}</p>
@@ -41,6 +42,6 @@ export function OrderTracking() {
       <p>{deliveryLabel} · {money(order.total)}</p>
     </>}
     {message && <p role="status">{message}</p>}
-    <a className="secondary-button" href="/#menu">Volver al menú</a>
+    <a className="secondary-button" href={sitePath('/#menu')}>Volver al menú</a>
   </section></main>;
 }

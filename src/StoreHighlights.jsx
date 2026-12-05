@@ -1,10 +1,11 @@
+import { sitePath } from './lib/sitePaths.js';
 import { cartLimit, money } from './lib/format';
 import './store-highlights.css';
 
 const favorites = ['Capuchino', 'Emparedado de pollo al pesto', 'Batido de frutilla', 'Brownie'];
 const pairings = [
-  { title: 'Pausa dulce', items: ['Capuchino', 'Brownie'], image: '/assets/atipax-brownie.jpg' },
-  { title: 'Almuerzo fresco', items: ['Emparedado de pollo al pesto', 'Batido de frutilla'], image: '/assets/carta-emparedado.jpg' },
+  { title: 'Pausa dulce', items: ['Capuchino', 'Brownie'], image: sitePath('/assets/atipax-brownie.jpg') },
+  { title: 'Almuerzo fresco', items: ['Emparedado de pollo al pesto', 'Batido de frutilla'], image: sitePath('/assets/carta-emparedado.jpg') },
 ];
 
 export function StoreHero() {
@@ -42,7 +43,7 @@ export function StoreHighlights({ products, renderProduct, startCombo, inCart })
       })}</div>
     </section>
     <section className="atipax-strip">
-      <img src="/assets/carta-barra.jpg" alt="Barista sirviendo leche en una taza de café" loading="lazy" />
+      <img src={sitePath('/assets/carta-barra.jpg')} alt="Barista sirviendo leche en una taza de café" loading="lazy" />
       <div><h2>De nuestra barra a tu mesa</h2><p>Elige tu grano, cambia la leche o añade un shot extra.</p>
         <a href="#menu" className="secondary-button">Personaliza tu café</a></div>
     </section>
