@@ -46,7 +46,7 @@ El flujo queda así: tu repositorio GitHub construye/publica el contenedor en Do
 
 Crea previamente un bucket privado de OCI Object Storage con versionado. El backend nativo de OCI guarda el estado en `atipax/production.tfstate` con bloqueo. Si ya hay infraestructura administrada por Terraform, migra su estado antes de ejecutar el pipeline.
 
-La carpeta [`terraform/oci`](../terraform/oci) contiene configuración para crear una VCN, Internet Gateway, tabla de rutas, subred pública y lista de seguridad. La red publica los puertos 80 y 443; SSH (22) queda cerrado hasta definir un CIDR de administración. También puede crear una VM Ubuntu e instalar allí la imagen Docker de Atipax.
+La carpeta [`terraform/oci`](../terraform/oci) contiene configuración para crear una VCN, Internet Gateway, tabla de rutas, subred pública y lista de seguridad. La red publica los puertos 80 y 443; SSH (22) queda cerrado hasta definir un CIDR de administración. También puede crear una VM Ubuntu e instalar allí la imagen Docker de Atipax. Con una clave SSH pública configurada, Terraform crea la conexión VNC de OCI y expone el comando del túnel en la salida `instance_vnc_connection`.
 
 ### Preparar credenciales y variables en GitHub
 

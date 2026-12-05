@@ -173,3 +173,9 @@ variable "private_subnet_cidr" {
   type    = string
   default = "10.0.2.0/24"
 }
+
+resource "oci_core_instance_console_connection" "web" {
+  count       = var.deploy_instance && trimspace(var.ssh_public_key) != "" ? 1 : 0
+  instance_id = oci_core_instance.web[0].id
+  public_key  = var.ssh_public_key
+}
