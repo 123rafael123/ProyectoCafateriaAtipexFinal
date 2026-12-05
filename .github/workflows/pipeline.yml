@@ -116,10 +116,17 @@ jobs:
       - run: terraform validate
       - if: inputs.operation != 'destroy'
         run: |
-          test -n "$TF_VAR_domain" && test -n "$TF_VAR_cloudflare_zone_id" || exit 1
+          if [[ -n "$TF_VAR_domain" ]]; then
+            test -n "$TF_VAR_cloudflare_zone_id" && test -n "$CLOUDFLARE_API_TOKEN" || exit 1
+          fi
           terraform plan -input=false -out=tfplan
           terraform apply -input=false tfplan
-          curl --fail --silent --show-error --retry 30 --retry-all-errors --retry-delay 10 --max-time 15 "https://$TF_VAR_domain/kiosco" -o /dev/null
+          if [[ -n "$TF_VAR_domain" ]]; then
+            url="https://$TF_VAR_domain/kiosco"
+          else
+            url="http://$(terraform output -raw instance_public_ip)/healthz"
+          fi
+          curl --fail --silent --show-error --retry 30 --retry-all-errors --retry-delay 10 --max-time 15 "$url" -o /dev/null
       - if: inputs.operation == 'destroy'
         run: |
           terraform plan -destroy -input=false -out=tfplan

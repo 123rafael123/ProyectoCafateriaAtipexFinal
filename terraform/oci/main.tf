@@ -138,8 +138,7 @@ resource "oci_core_instance" "web" {
   }
 
   lifecycle {
-    create_before_destroy = true
-    replace_triggered_by  = [terraform_data.release]
+    replace_triggered_by = [terraform_data.release]
   }
 
   metadata = {

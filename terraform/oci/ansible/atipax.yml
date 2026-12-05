@@ -56,9 +56,20 @@
         dest: /etc/caddy/Caddyfile
         mode: '0644'
         content: |
-          {{ domain if domain else ':80' }} {
+          {% if domain %}
+          {{ domain }} {
               reverse_proxy 127.0.0.1:8080
           }
+          {% else %}
+          :80 {
+              handle /healthz {
+                  reverse_proxy 127.0.0.1:8080
+              }
+              handle {
+                  respond 404
+              }
+          }
+          {% endif %}
       register: caddy_config
     - name: Habilitar Caddy
       ansible.builtin.systemd:

@@ -33,3 +33,5 @@ Crea el entorno **production** en GitHub si quieres exigir un revisor para aplic
 ## Pruebas locales
 
 Ejecuta npm ci, npm run check, npm run test:integration y, tras instalar Chromium con npx playwright install chromium, npm run test:e2e. Las pruebas de integración usan la cadena real de migraciones. Las E2E usan respuestas de prueba y no crean pedidos reales.
+
+Mientras no se configure ATIPAX_DOMAIN, el pipeline verifica la VM por /healthz. La web se publica cuando el dominio de Cloudflare y HTTPS están configurados. OCI reemplaza la instancia al cambiar la versión para mantener el uso dentro de una sola VM; esto implica una interrupción durante el reemplazo.
