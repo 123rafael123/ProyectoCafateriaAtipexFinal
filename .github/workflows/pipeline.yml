@@ -115,7 +115,7 @@ jobs:
           printf '%s\n' "OCI_private_key_path=$OCI_private_key_path" "OCI_tenancy_ocid=$OCI_tenancy_ocid" "OCI_user_ocid=$OCI_user_ocid" "OCI_fingerprint=$OCI_fingerprint" "OCI_region=$OCI_region" >> "$GITHUB_ENV"
           terraform init -input=false -backend-config="bucket=$OCI_STATE_BUCKET" -backend-config="namespace=$OCI_STATE_NAMESPACE" -backend-config="key=atipax/production.tfstate"
       - run: terraform validate
-      - if: inputs.operation != 'destroy'
+      - if: inputs.operation == '' || inputs.operation == 'deploy'
         run: |
           if [[ -n "$TF_VAR_domain" ]]; then
             test -n "$TF_VAR_cloudflare_zone_id" && test -n "$CLOUDFLARE_API_TOKEN" || exit 1
