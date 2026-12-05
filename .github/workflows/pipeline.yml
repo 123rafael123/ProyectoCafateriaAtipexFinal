@@ -6,7 +6,7 @@ on:
     inputs:
       operation:
         type: choice
-        options: [deploy, destroy]
+        options: [deploy, plan_destroy, destroy]
         default: deploy
       confirmation:
         description: Escribe DESTRUIR ATIPAX para eliminar la infraestructura
@@ -15,7 +15,7 @@ permissions:
   contents: read
 jobs:
   tests:
-    if: inputs.operation != 'destroy'
+    if: inputs.operation == '' || inputs.operation == 'deploy'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -65,7 +65,7 @@ jobs:
             VITE_STORE_DELIVERY=${{ vars.VITE_STORE_DELIVERY }}
             VITE_STORE_HOURS=${{ vars.VITE_STORE_HOURS }}
   infrastructure:
-    if: always() && github.ref == 'refs/heads/main' && (needs.publish.result == 'success' || (inputs.operation == 'destroy' && inputs.confirmation == 'DESTRUIR ATIPAX'))
+    if: always() && github.ref == 'refs/heads/main' && (needs.publish.result == 'success' || inputs.operation == 'plan_destroy' || (inputs.operation == 'destroy' && inputs.confirmation == 'DESTRUIR ATIPAX'))
     needs: [publish]
     runs-on: ubuntu-latest
     environment: production
@@ -128,7 +128,9 @@ jobs:
             url="http://$(terraform output -raw instance_public_ip)/healthz"
           fi
           curl --fail --silent --show-error --retry 30 --retry-all-errors --retry-delay 10 --max-time 15 "$url" -o /dev/null
-      - if: inputs.operation == 'destroy'
-        run: |
-          terraform plan -destroy -input=false -out=tfplan
-          terraform apply -input=false tfplan
+      - name: Preview destruction
+        if: inputs.operation == 'plan_destroy' || inputs.operation == 'destroy'
+        run: terraform plan -destroy -input=false -out=tfplan
+      - name: Destroy infrastructure
+        if: inputs.operation == 'destroy' && inputs.confirmation == 'DESTRUIR ATIPAX'
+        run: terraform apply -input=false tfplan
