@@ -85,6 +85,7 @@ jobs:
       TF_VAR_compartment_ocid: ${{ vars.OCI_COMPARTMENT_OCID }}
       TF_VAR_admin_cidr: ${{ vars.OCI_ADMIN_CIDR }}
       TF_VAR_instance_shape: ${{ vars.OCI_INSTANCE_SHAPE || 'VM.Standard.E2.1.Micro' }}
+      TF_VAR_instance_memory_gbs: ${{ vars.OCI_INSTANCE_MEMORY_GBS || '6' }}
       TF_VAR_ssh_public_key: ${{ secrets.OCI_SSH_PUBLIC_KEY }}
       TF_VAR_docker_image: ${{ needs.publish.outputs.image || 'atipax:destroy' }}
       TF_VAR_domain: ${{ vars.ATIPAX_DOMAIN }}
