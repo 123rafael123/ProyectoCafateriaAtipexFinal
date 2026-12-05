@@ -1,7 +1,7 @@
 terraform {
-  required_version = ">= 1.5.0"
+  required_version = ">= 1.12.0"
 
-  backend "http" {}
+  backend "oci" {}
 
   required_providers {
     cloudflare = {

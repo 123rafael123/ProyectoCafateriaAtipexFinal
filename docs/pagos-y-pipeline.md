@@ -25,7 +25,7 @@ Para borrar la infraestructura, abre **Actions → Atipax CI/CD → Run workflow
 | Docker Hub | Variables DOCKERHUB_USERNAME y DOCKERHUB_REPOSITORY (formato usuario/imagen, repositorio público para el pull de la VM). Secreto DOCKERHUB_TOKEN con permiso de escritura. |
 | Supabase | VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY como secretos del repositorio para compilar. Son datos públicos de cliente. Aplica las migraciones y configura el enlace de activación en Auth al tener el dominio. |
 | OCI | Variables OCI_REGION, OCI_COMPARTMENT_OCID y opcionalmente OCI_INSTANCE_SHAPE y OCI_ADMIN_CIDR. Secretos OCI_TENANCY_OCID, OCI_USER_OCID, OCI_FINGERPRINT, OCI_PRIVATE_KEY (PEM de la API) y OCI_SSH_PUBLIC_KEY. |
-| Estado Terraform | Secretos TF_HTTP_ADDRESS, TF_HTTP_USERNAME y TF_HTTP_PASSWORD del backend existente. Conserva la misma ubicación para evitar crear recursos duplicados. |
+| Estado Terraform | Bucket privado de OCI Object Storage y variables `OCI_STATE_BUCKET` y `OCI_STATE_NAMESPACE`. Si ya existen recursos administrados por Terraform, migra su estado a `atipax/production.tfstate` antes del primer despliegue. |
 | Cloudflare | Variables ATIPAX_DOMAIN (hostname, por ejemplo pedidos.example.com) y CLOUDFLARE_ZONE_ID. Secreto CLOUDFLARE_API_TOKEN con permiso DNS Edit limitado a la zona. |
 
 Crea el entorno **production** en GitHub si quieres exigir un revisor para aplicar o destruir. Configura los secretos en GitHub y los del banco o del proveedor fiscal en un almacén de secretos del backend.
