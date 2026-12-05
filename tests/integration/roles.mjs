@@ -74,7 +74,51 @@ try {
   await db.exec('reset role; set role anon');
   await check('El kiosco recibe el estado pagado desde la base', async () => assert.deepEqual(await rows('select * from consultar_cobro_kiosco($1)',[kioskRequest]), [{pagado:true,cancelado:false}]));
 
-  assert.equal(checks, 21);
+  await db.exec('reset role');
+  await db.query('insert into auth.users(id) values($1),($2)', [user(5), user(6)]);
+  const mobileRequest = '30000000-0000-4000-8000-000000000003';
+  const mobile = (address = 'Avenida de prueba 123') => rows(
+    "select mobile_crear_pedido('77700000','delivery',$1,'',$2,$3) as result", [address, items, mobileRequest]);
+  await assume(5);
+  await rows("select mobile_crear_perfil('Cliente 5')");
+  await check('Cliente no puede ingresar un domicilio incompleto', () => assert.rejects(mobile('x'), /dirección/));
+  const [newOrder] = await mobile();
+  await check('El pedido móvil usa el precio de la base y es idempotente', async () => {
+    assert.equal(Number(newOrder.result.total), 2 * Number(product.precio));
+    assert.deepEqual(await mobile(), [newOrder]);
+  });
+  const [clientOrder] = await rows('select * from mobile_mis_pedidos()');
+  await check('Cliente ve sus productos y tipo de entrega', () => {
+    assert.equal(clientOrder.tipo_entrega, 'delivery');
+    assert.equal(clientOrder.items[0].cantidad, 2);
+  });
+  await assume(6);
+  await rows("select mobile_crear_perfil('Cliente 6')");
+  await check('El historial excluye pedidos de otras cuentas', async () => assert.deepEqual(await rows('select * from mobile_mis_pedidos()'), []));
+  await check('Una cuenta no puede reutilizar la solicitud de otro cliente', () => assert.rejects(mobile(), /solicitud inválida/i));
+  await assume(2);
+  await rows("select mobile_crear_perfil('Intento de reemplazo')");
+  await check('El alta pública conserva el rol existente y no habilita pedidos de cliente', () => assert.rejects(mobile(), /no autorizado/i));
+  await assume(1);
+  await rows('select web_asignar_delivery($1,$2,null)', [clientOrder.id, user(3)]);
+  await db.query("update pedidos set estado='preparando' where id=$1", [clientOrder.id]);
+  await db.query("update pedidos set estado='listo' where id=$1", [clientOrder.id]);
+  await assume(4);
+  await check('Un repartidor ajeno no ve el domicilio ni cambia la entrega', async () => {
+    assert.deepEqual(await rows('select * from web_pedidos_delivery()'), []);
+    await assert.rejects(rows("select web_avanzar_pedido_delivery($1,'en_camino')", [clientOrder.id]), /no está disponible/);
+  });
+  await assume(3);
+  await check('Repartidor asignado recoge y entrega desde su cuenta', async () => {
+    assert.equal((await rows('select direccion_entrega from web_pedidos_delivery()'))[0].direccion_entrega, 'Avenida de prueba 123');
+    await rows("select web_avanzar_pedido_delivery($1,'en_camino')", [clientOrder.id]);
+    await rows("select web_avanzar_pedido_delivery($1,'entregado')", [clientOrder.id]);
+    assert.equal((await rows('select direccion_entrega from web_pedidos_delivery()'))[0].direccion_entrega, null);
+  });
+  await assume(5);
+  await check('Cliente ve la entrega confirmada', async () => assert.equal((await rows('select estado from mobile_mis_pedidos()'))[0].estado, 'entregado'));
+
+  assert.equal(checks, 30);
 } finally {
   await db.close();
 }

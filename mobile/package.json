@@ -1,0 +1,22 @@
+{
+  "name": "atipax-mobile",
+  "description": "Atipax Café para Android",
+  "license": "0BSD",
+  "version": "1.0.0",
+  "main": "index.js",
+  "dependencies": {
+    "@react-native-async-storage/async-storage": "2.2.0",
+    "@supabase/supabase-js": "^2.120.0",
+    "expo": "~58.1.1",
+    "expo-crypto": "~58.0.9",
+    "expo-status-bar": "~58.0.5",
+    "react": "19.3.0",
+    "react-native": "0.88.1",
+    "react-native-safe-area-context": "~5.11.1",
+    "react-native-url-polyfill": "^4.0.0"
+  },
+  "scripts": {
+    "start": "expo start",
+    "android": "expo run:android"
+  }
+}

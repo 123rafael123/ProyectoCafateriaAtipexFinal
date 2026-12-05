@@ -1,5 +1,12 @@
 export function productOptionGroups(product) {
-  return Map.groupBy((product.extras_web || []).filter(({ grupo }) => grupo), ({ grupo }) => grupo);
+  const groups = new Map();
+  for (const option of product.extras_web || []) {
+    if (!option.grupo) continue;
+    const group = groups.get(option.grupo);
+    if (group) group.push(option);
+    else groups.set(option.grupo, [option]);
+  }
+  return groups;
 }
 
 export function initialProductExtras(product, selection = []) {
