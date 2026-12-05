@@ -30,7 +30,7 @@ Deno.serve(async (req) => {
     const nombre = String(body?.nombre || "").trim();
     const email = String(body?.email || "").trim().toLowerCase();
     const rol = body?.rol;
-    if (!nombre || nombre.length > 120 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !["admin", "vendedor"].includes(rol)) {
+    if (!nombre || nombre.length > 120 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !["admin", "vendedor", "mesero", "delivery"].includes(rol)) {
       return json({ error: "Completa un nombre, un correo y un rol válidos." }, 400);
     }
 

@@ -8,7 +8,7 @@ data "oci_core_images" "ubuntu" {
   count                    = var.deploy_instance ? 1 : 0
   compartment_id           = var.compartment_ocid
   operating_system         = "Canonical Ubuntu"
-  operating_system_version = "22.04"
+  operating_system_version = "24.04"
   shape                    = var.instance_shape
   sort_by                  = "TIMECREATED"
   sort_order               = "DESC"
@@ -63,8 +63,8 @@ resource "oci_core_security_list" "public" {
   }
 
   ingress_security_rules {
-    source   = "0.0.0.0/0"
-    protocol = "6"
+    source    = "0.0.0.0/0"
+    protocol  = "6"
     stateless = false
     tcp_options {
       min = 80
@@ -73,8 +73,8 @@ resource "oci_core_security_list" "public" {
   }
 
   ingress_security_rules {
-    source   = "0.0.0.0/0"
-    protocol = "6"
+    source    = "0.0.0.0/0"
+    protocol  = "6"
     stateless = false
     tcp_options {
       min = 443
@@ -137,10 +137,39 @@ resource "oci_core_instance" "web" {
     source_id   = data.oci_core_images.ubuntu[0].images[0].id
   }
 
+  lifecycle {
+    create_before_destroy = true
+    replace_triggered_by  = [terraform_data.release]
+  }
+
   metadata = {
     ssh_authorized_keys = var.ssh_public_key
     user_data = base64encode(templatefile("${path.module}/cloud-init.yaml.tftpl", {
-      docker_image = var.docker_image
+      playbook      = filebase64("${path.module}/ansible/atipax.yml")
+      bootstrap     = filebase64("${path.module}/ansible/deploy.sh")
+      configuration = base64encode(jsonencode({ docker_image = var.docker_image, domain = var.domain, admin_cidr = var.admin_cidr }))
     }))
   }
+}
+resource "terraform_data" "release" {
+  triggers_replace = {
+    image     = var.docker_image
+    bootstrap = filesha256("${path.module}/ansible/deploy.sh")
+    playbook  = filesha256("${path.module}/ansible/atipax.yml")
+    domain    = var.domain
+  }
+}
+
+resource "oci_core_subnet" "private" {
+  compartment_id             = var.compartment_ocid
+  vcn_id                     = oci_core_vcn.main.id
+  display_name               = "${var.project_name}-private-subnet"
+  cidr_block                 = var.private_subnet_cidr
+  prohibit_public_ip_on_vnic = true
+  freeform_tags              = local.common_tags
+}
+
+variable "private_subnet_cidr" {
+  type    = string
+  default = "10.0.2.0/24"
 }

@@ -13,6 +13,7 @@ export const orderStatus = {
   recibido: 'Recibido',
   preparando: 'Preparando',
   listo: 'Listo',
+  en_camino: 'En camino',
   entregado: 'Entregado',
   cancelado: 'Cancelado',
 };

@@ -8,14 +8,22 @@
     "build": "vite build",
     "preview": "vite preview",
     "test": "node --test",
-    "check": "npm run test && npm run build"
+    "check": "npm run test && npm run build",
+    "test:integration": "node tests/integration/roles.mjs",
+    "test:e2e": "playwright test --config tests/e2e/playwright.config.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.118.0",
     "@vitejs/plugin-react": "latest",
+    "docx": "^9.16.2",
     "lucide-react": "latest",
     "react": "latest",
     "react-dom": "latest",
-    "vite": "latest"
+    "vite": "latest",
+    "vosk-browser": "0.0.8"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.6.1",
+    "@playwright/test": "1.65.2"
   }
 }

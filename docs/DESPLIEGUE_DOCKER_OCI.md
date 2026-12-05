@@ -1,3 +1,5 @@
+> El pipeline vigente usa Ubuntu 24.04, Ansible y Cloudflare. Para variables, despliegue y destrucción, consulta [Pagos y despliegue](pagos-y-pipeline.md). Los pasos que siguen documentan la configuración OCI inicial.
+
 # Despliegue de Atipax con Docker, GitHub Actions y OCI
 
 ## Automatizar la red OCI con Terraform

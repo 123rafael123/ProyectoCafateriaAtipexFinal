@@ -1,3 +1,4 @@
+import { SaleReceipt } from './SaleReceipt';
 import { useRef, useState } from 'react';
 import { Plus, Search, Trash2 } from 'lucide-react';
 import { ProductDetails } from './ProductDetails';
@@ -5,6 +6,7 @@ import { adjustCart, cartLimit, cartTotal, money } from './lib/format';
 import { registerSale } from './lib/sales';
 
 export function PointOfSale({ products, done }) {
+  const [saleId, setSaleId] = useState(null);
   const [payment, setPayment] = useState('efectivo');
   const [cart, setCart] = useState([]);
   const [query, setQuery] = useState('');
@@ -20,7 +22,7 @@ export function PointOfSale({ products, done }) {
     setSending(true);
     setError('');
     try {
-      await registerSale(cart, payment);
+      setSaleId(await registerSale(cart, payment));
       setCart([]);
       setPayment('efectivo');
       done();
@@ -45,6 +47,7 @@ export function PointOfSale({ products, done }) {
     </section>
     <section className="panel">
       <h2>Venta</h2>
+      {saleId && <SaleReceipt saleId={saleId} />}
       <div className="sale-cart">
         {cart.map((item) => <div key={item.lineId || item.id}>
           <span>{item.cantidad} × {item.nombre}{item.extras?.length > 0 && <small> · {item.extras.map((extra) => extra.nombre).join(' · ')}</small>}</span>

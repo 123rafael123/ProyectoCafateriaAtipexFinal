@@ -1,0 +1,67 @@
+---
+- name: Configurar Atipax
+  hosts: localhost
+  become: true
+  tasks:
+    - name: Instalar servicios Ubuntu
+      ansible.builtin.apt:
+        name: [docker.io, git, ufw, iptables, caddy]
+        state: present
+        update_cache: true
+    - name: Activar Docker
+      ansible.builtin.systemd:
+        name: docker
+        enabled: true
+        state: started
+    - name: Permitir tráfico web con UFW sobre iptables
+      ansible.builtin.command: "ufw allow {{ item }}/tcp"
+      loop: [80, 443]
+      register: ufw_rules
+      changed_when: "'Skipping' not in ufw_rules.stdout"
+    - name: Permitir SSH desde CIDR administrativo
+      ansible.builtin.command: "ufw allow from {{ admin_cidr }} to any port 22 proto tcp"
+      when: admin_cidr | length > 0
+      register: ssh_rule
+      changed_when: "'Skipping' not in ssh_rule.stdout"
+    - name: Habilitar firewall
+      ansible.builtin.command: ufw --force enable
+      changed_when: false
+    - name: Descargar la imagen de esta revisión
+      ansible.builtin.command: "docker pull {{ docker_image }}"
+      changed_when: false
+    - name: Instalar servicio del contenedor
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/atipax.service
+        mode: '0644'
+        content: |
+          [Unit]
+          After=docker.service
+          Requires=docker.service
+          [Service]
+          ExecStartPre=-/usr/bin/docker rm -f atipax-cafeteria
+          ExecStart=/usr/bin/docker run --rm --name atipax-cafeteria -p 127.0.0.1:8080:80 {{ docker_image }}
+          ExecStop=/usr/bin/docker stop atipax-cafeteria
+          Restart=always
+          [Install]
+          WantedBy=multi-user.target
+      register: atipax_unit
+    - name: Habilitar aplicación
+      ansible.builtin.systemd:
+        name: atipax
+        enabled: true
+        daemon_reload: true
+        state: "{{ 'restarted' if atipax_unit.changed else 'started' }}"
+    - name: Configurar proxy y certificado HTTPS
+      ansible.builtin.copy:
+        dest: /etc/caddy/Caddyfile
+        mode: '0644'
+        content: |
+          {{ domain if domain else ':80' }} {
+              reverse_proxy 127.0.0.1:8080
+          }
+      register: caddy_config
+    - name: Habilitar Caddy
+      ansible.builtin.systemd:
+        name: caddy
+        enabled: true
+        state: "{{ 'restarted' if caddy_config.changed else 'started' }}"

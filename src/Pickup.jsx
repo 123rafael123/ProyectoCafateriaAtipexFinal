@@ -1,3 +1,4 @@
+import { SaleReceipt } from './SaleReceipt';
 import { useEffect, useState } from 'react';
 import { supabase, unwrap } from './lib/supabase';
 
@@ -38,7 +39,7 @@ export function KioskPayment({ order, onPaid }) {
   const [method, setMethod] = useState('efectivo');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  if (order.pagado_en) return <span className="status status-listo">Pagado</span>;
+  if (order.pagado_en) return <div><span className="status status-listo">Pagado</span><SaleReceipt kioskOrderId={order.id} /></div>;
   if (order.estado === 'cancelado') return null;
   const charge = async (event) => {
     event.preventDefault();
@@ -57,6 +58,7 @@ export function KioskPayment({ order, onPaid }) {
       <option value="efectivo">Efectivo</option><option value="qr">QR</option>
       <option value="tarjeta">Tarjeta</option><option value="transferencia">Transferencia</option>
     </select></label>
+    {method === 'qr' && <small>Verifica el abono y el importe en la cuenta del negocio antes de confirmar.</small>}
     <button className="primary-button" disabled={busy}>{busy ? 'Registrando…' : 'Confirmar cobro'}</button>
     {error && <p role="alert">{error}</p>}
   </form>;

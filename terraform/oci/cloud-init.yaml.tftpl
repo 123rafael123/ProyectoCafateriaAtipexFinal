@@ -1,10 +1,14 @@
 #cloud-config
-package_update: true
-packages:
-  - ca-certificates
-  - curl
-  - docker.io
+write_files:
+  - path: /opt/atipax-bootstrap/atipax.yml
+    encoding: b64
+    content: ${playbook}
+  - path: /opt/atipax-bootstrap/deploy.sh
+    encoding: b64
+    content: ${bootstrap}
+    permissions: '0755'
+  - path: /opt/atipax-bootstrap/vars.json
+    encoding: b64
+    content: ${configuration}
 runcmd:
-  - [systemctl, enable, --now, docker]
-  - [docker, pull, ${docker_image}]
-  - [docker, run, -d, --name, atipax-cafeteria, --restart, unless-stopped, -p, 80:80, ${docker_image}]
+  - [/bin/bash, /opt/atipax-bootstrap/deploy.sh]

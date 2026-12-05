@@ -1,3 +1,5 @@
+import { SaleReceipt } from './SaleReceipt';
+import { DeliveryDispatch, StaffMobile } from './StaffMobile';
 import { catalogPhoto } from './lib/catalogPhotos';
 import { StoreHero, StoreHighlights } from './StoreHighlights';
 import { KioskPayment, Pickup } from './Pickup';
@@ -8,7 +10,7 @@ import { loadAvailability } from './lib/sales';
 import { CashShifts, Ingredients } from './Operaciones';
 import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { BarChart3, Bell, Check, ChevronRight, Coffee, History, LogIn, LogOut, MapPin, MessageCircle, Package, Plus, RefreshCw, Search, ShieldCheck, ShoppingBag, Star, Trash2, Users, X } from 'lucide-react';
+import { BarChart3, Bell, Check, ChevronRight, Coffee, History, LogIn, LogOut, MapPin, MessageCircle, Monitor, Package, Plus, RefreshCw, Search, ShieldCheck, ShoppingBag, Star, Trash2, Users, X } from 'lucide-react';
 import { OrderCart } from './OrderCart.jsx';
 import { TablePlan } from './TablePlan.jsx';
 import { AuditPanel } from './AuditPanel.jsx';
@@ -17,6 +19,14 @@ import { supabase, unwrap } from './lib/supabase.js';
 import { adjustCart, cartLimit, cartTotal, dateTime, money, nextOrderStatus, orderStatus } from './lib/format.js';
 import './styles.css';
 
+const staffRoles = {
+  admin: { label: 'Administrador', path: '/admin/resumen' },
+  vendedor: { label: 'Vendedor', path: '/vendedor/resumen' },
+  mesero: { label: 'Mesero', path: '/mesero' },
+  delivery: { label: 'Delivery', path: '/delivery' },
+};
+
+const homeForRole = (role) => Object.hasOwn(staffRoles, role) ? staffRoles[role].path : null;
 const STORE = {
   name: 'Atipax Cafetería',
   phone: (import.meta.env.VITE_STORE_WHATSAPP || '').replace(/\D/g, ''),
@@ -55,10 +65,23 @@ function App() {
   if (path === '/pedido') return <OrderTracking />;
   if (path === '/activar-cuenta') return <ActivateAccount go={go} session={session} />;
   if (path === '/login') return <Login go={go} />;
-  if (/^\/(admin|vendedor)(\/|$)/.test(path)) {
+  if (/^\/(admin|vendedor|mesero|delivery)(\/|$)/.test(path)) {
     if (userId && profileResult?.userId !== userId) return <LoadingScreen />;
     if (userId && profileResult?.error) return <Gate title="No pudimos cargar tu perfil" action={() => go('/login')} />;
     const profile = userId && profileResult?.profile;
+    if (!session) return <Gate title="Inicia sesión para continuar" action={() => go('/login')} />;
+    const roleHome = profile?.activo && homeForRole(profile.rol);
+    if (!roleHome) return <Gate title="Tu cuenta no tiene un perfil activo" action={() => go('/login')} />;
+    const rolePath = roleHome.split('/')[1];
+    const requestedRole = path.split('/')[1];
+    if (requestedRole !== rolePath && !(rolePath === 'admin' && requestedRole === 'vendedor')) {
+      return <Gate title="Abre el panel de tu cuenta" action={() => go(roleHome)} />;
+    }
+    if (rolePath === 'mesero' || rolePath === 'delivery') {
+      return <StaffMobile key={userId} profile={profile} onLogout={async () => {
+        await supabase.auth.signOut(); go('/login');
+      }} />;
+    }
     return <PrivateArea key={userId} path={path} go={go} session={session} profile={profile} />;
   }
   return <Storefront go={go} />;
@@ -231,8 +254,8 @@ function Login({ go }) {
       setError(recoveryError.message);
     } finally { setSending(false); }
   };
-  const submit = async (event) => { event.preventDefault(); if (!supabase) return setError('Configura las variables de Supabase.'); setSending(true); setError(''); const form = new FormData(event.currentTarget); const { data, error: authError } = await supabase.auth.signInWithPassword({ email: form.get('email'), password: form.get('password') }); if (authError) { setSending(false); return setError(authError.message); } const { data: userProfile } = await supabase.from('perfiles_web').select('*').eq('user_id', data.user.id).maybeSingle(); if (!userProfile?.activo || !['admin', 'vendedor'].includes(userProfile.rol)) { await supabase.auth.signOut(); setSending(false); return setError('Tu usuario no tiene un perfil activo.'); } await supabase.rpc('web_registrar_auditoria', { p_accion: 'inicio_sesion', p_entidad: 'sesion', p_detalle: { canal: 'web' } }); go(userProfile.rol === 'admin' ? '/admin/resumen' : '/vendedor/resumen'); };
-  return <div className="auth-page"><button className="back-button" onClick={() => go('/')}>Volver a la tienda</button><form className="auth-card" onSubmit={recovering ? requestRecovery : submit}><img src="/assets/atipax-mark.png" alt="Atipax" /><span className="eyebrow">ACCESO PARA EL EQUIPO</span><h1>{recovering ? 'Crear una contraseña' : 'Bienvenido'}</h1><p>{recovering ? 'Pide un enlace nuevo para activar o recuperar tu acceso.' : 'Ingresa con tu cuenta de vendedor o administrador.'}</p><label>Correo<input name="email" type="email" required autoComplete="username" /></label>{!recovering && <label>Contraseña<input name="password" type="password" required autoComplete="current-password" /></label>}{error && <Alert text={error} />}<button className="primary-button wide" disabled={sending}>{sending ? 'Cargando…' : recovering ? 'Enviar enlace' : 'Iniciar sesión'}</button>{recoveryNotice && <p role="status">{recoveryNotice}</p>}<button className="ghost-button" type="button" disabled={sending} onClick={() => { setRecovering(!recovering); setError(''); setRecoveryNotice(''); }}>{recovering ? 'Volver a iniciar sesión' : 'Crear o recuperar mi contraseña'}</button></form></div>;
+  const submit = async (event) => { event.preventDefault(); if (!supabase) return setError('Configura las variables de Supabase.'); setSending(true); setError(''); const form = new FormData(event.currentTarget); const { data, error: authError } = await supabase.auth.signInWithPassword({ email: form.get('email'), password: form.get('password') }); if (authError) { setSending(false); return setError(authError.message); } const { data: userProfile } = await supabase.from('perfiles_web').select('*').eq('user_id', data.user.id).maybeSingle(); if (!userProfile?.activo || !homeForRole(userProfile.rol)) { await supabase.auth.signOut(); setSending(false); return setError('Tu usuario no tiene un perfil activo.'); } await supabase.rpc('web_registrar_auditoria', { p_accion: 'inicio_sesion', p_entidad: 'sesion', p_detalle: { canal: 'web' } }); go(homeForRole(userProfile.rol)); };
+  return <div className="auth-page"><button className="back-button" onClick={() => go('/')}>Volver a la tienda</button><form className="auth-card" onSubmit={recovering ? requestRecovery : submit}><img src="/assets/atipax-mark.png" alt="Atipax" /><span className="eyebrow">ACCESO PARA EL EQUIPO</span><h1>{recovering ? 'Crear una contraseña' : 'Bienvenido'}</h1><p>{recovering ? 'Pide un enlace nuevo para activar o recuperar tu acceso.' : 'Ingresa con tu cuenta del equipo.'}</p><label>Correo<input name="email" type="email" required autoComplete="username" /></label>{!recovering && <label>Contraseña<input name="password" type="password" required autoComplete="current-password" /></label>}{error && <Alert text={error} />}<button className="primary-button wide" disabled={sending}>{sending ? 'Cargando…' : recovering ? 'Enviar enlace' : 'Iniciar sesión'}</button>{recoveryNotice && <p role="status">{recoveryNotice}</p>}<button className="ghost-button" type="button" disabled={sending} onClick={() => { setRecovering(!recovering); setError(''); setRecoveryNotice(''); }}>{recovering ? 'Volver a iniciar sesión' : 'Crear o recuperar mi contraseña'}</button></form></div>;
 }
 
 function ActivateAccount({ go, session }) {
@@ -289,16 +312,27 @@ function PrivateArea({ path, go, session, profile }) {
     if (!updateError) load();
   };
   const salesTotal = sales.filter((sale) => sale.estado !== 'anulada').reduce((sum, sale) => sum + Number(sale.total || 0), 0), lowStock = products.filter((product) => Number(product.stock) <= Number(product.stock_minimo || 0));
-  return <div className="dashboard"><aside className="sidebar"><Brand onClick={() => go('/')} /><div className="user-card"><b>{profile.nombre || session.user.email}</b><span>{admin ? 'Propietario' : 'Vendedor'}</span></div><nav>{navigation.map(([name,label,Icon]) => <button className={tab === name ? 'active' : ''} onClick={() => navTo(name)} key={name}><Icon /> <span>{label}</span></button>)}</nav><button className="logout" onClick={logout}><LogOut /> <span>Cerrar sesión</span></button></aside><main className="dashboard-main"><header className="dashboard-head"><div><span className="eyebrow">{admin ? 'CENTRO DE CONTROL' : 'PUNTO DE VENTA'}</span><h1>{navigation.find(([name]) => name === tab)?.[1]}</h1></div><button className="secondary-button" onClick={load}><RefreshCw className={loading ? 'spin' : ''} /> Actualizar</button></header>{error && <Alert text={error} />}{notice && <Toast text={notice} close={() => setNotice('')} />}
+  return <div className="dashboard"><aside className="sidebar"><Brand onClick={() => go('/')} /><div className="user-card"><b>{profile.nombre || session.user.email}</b><span>{admin ? 'Propietario' : 'Vendedor'}</span></div><nav>{navigation.map(([name,label,Icon]) => <button className={tab === name ? 'active' : ''} onClick={() => navTo(name)} key={name}><Icon /> <span>{label}</span></button>)}</nav><button className="logout" onClick={logout}><LogOut /> <span>Cerrar sesión</span></button></aside><main className="dashboard-main"><header className="dashboard-head">
+      <div><span className="eyebrow">{admin ? 'CENTRO DE CONTROL' : 'PUNTO DE VENTA'}</span>
+        <h1>{navigation.find(([name]) => name === tab)?.[1]}</h1>
+      </div>
+      <div className="dashboard-head-actions">
+        <a className="primary-button" href="/kiosco" target="_blank" rel="noopener noreferrer">
+          <Monitor aria-hidden="true" /> Abrir kiosco
+        </a>
+        <button className="secondary-button" onClick={load} aria-label="Actualizar">
+          <RefreshCw aria-hidden="true" className={loading ? 'spin' : ''} /> Actualizar
+        </button>
+      </div>
+    </header>{error && <Alert text={error} />}{notice && <Toast text={notice} close={() => setNotice('')} />}
     {tab === 'resumen' && <>
       <Panel title="Pantallas del local">
         <div className="dashboard-screen-links">
-          <a className="primary-button" href="/kiosco" target="_blank" rel="noopener noreferrer">Abrir kiosco</a>
           <a className="secondary-button" href="/turnos" target="_blank" rel="noopener noreferrer">Abrir pantalla de retiro</a>
         </div>
       </Panel>
       <div className="metric-grid"><Metric label="Ventas acumuladas" value={money(salesTotal)} /><Metric label="Pedidos activos" value={orders.filter((order) => !['entregado','cancelado'].includes(order.estado)).length} /><Metric label="Productos" value={products.length} /><Metric label="Stock bajo" value={lowStock.length} warning={lowStock.length > 0} /></div><Panel title="Pedidos recientes"><Orders rows={orders.slice(0, 8)} update={completeOrder} /></Panel></>}
-    {tab === 'pedidos' && <Panel title="Gestión de pedidos" subtitle="Los cambios aparecen en tiempo real."><Orders rows={orders} update={completeOrder} onPaid={load} /></Panel>}
+    {tab === 'pedidos' && <Panel title="Gestión de pedidos" subtitle="Los cambios aparecen en tiempo real."><Orders rows={orders} update={completeOrder} onPaid={load} onDispatched={load} /></Panel>}
     {tab === 'venta' && <PointOfSale products={products} done={() => { setNotice('Venta registrada correctamente.'); load(); }} />}
     {tab === 'inventario' && <Inventory products={products} admin={admin} done={load} notify={setNotice} />}
     {tab === 'ingredientes' && admin && <Ingredients products={products} />}
@@ -429,24 +463,25 @@ function TablesView({ admin, update }) {
   </Panel>;
 }
 
-function Orders({ rows, update, onPaid }) {
+function Orders({ rows, update, onPaid, onDispatched }) {
   const [search, setSearch] = useState('');
   const [paidLocally, setPaidLocally] = useState({});
   const filtered = rows.filter((order) => String(order.codigo || order.id).toLowerCase().includes(search.trim().replace(/^#/, '').toLowerCase()));
   if (!rows.length) return <Empty icon={Bell} text="No hay pedidos todavía." />;
   return <><label className="search-box">Código de pedido <input value={search} onChange={(event) => setSearch(event.target.value)} /></label>{!filtered.length && <p>No hay pedidos con ese código.</p>}<div className="order-list">{filtered.map((row) => { const order = paidLocally[row.id] ? { ...row, pagado_en: paidLocally[row.id] } : row; return <article key={order.id}>
     <div className="order-code"><b>#{String(order.codigo || order.id).slice(-8)}</b><span>{dateTime(order.created_at)}</span></div>
-    <div><b>{order.cliente_nombre || 'Cliente'}</b><span>{order.origen === 'kiosco' ? 'Kiosco · ' + (order.tipo_entrega === 'mesa' ? 'Comer aquí' : 'Para llevar') : order.tipo_entrega || order.origen}</span></div>
+    <div><b>{order.cliente_nombre || 'Cliente'}</b><span>{order.origen === 'kiosco' ? 'Kiosco · ' + (order.tipo_entrega === 'mesa' ? 'Comer aquí' : 'Para llevar') : order.mesero_id ? 'Mesero · Mesa ' + order.mesa_numero : order.tipo_entrega || order.origen}</span></div>
     <b>{money(order.total)}</b>
     <span className={`status status-${order.estado}`}>{orderStatus[order.estado] || order.estado}</span>
     {order.origen === 'kiosco' && <KioskPayment order={order} onPaid={async () => {
       setPaidLocally((current) => ({ ...current, [order.id]: new Date().toISOString() }));
       await onPaid?.();
     }} />}
-    {nextOrderStatus[order.estado] && (order.origen !== 'kiosco' || order.pagado_en || order.estado !== 'recibido') && <button className="secondary-button" onClick={() => update(order)}>
+    {nextOrderStatus[order.estado] && !(order.tipo_entrega === 'delivery' && order.estado === 'listo') && (order.origen !== 'kiosco' || order.pagado_en || order.estado !== 'recibido') && <button className="secondary-button" onClick={() => update(order)}>
       {orderStatus[nextOrderStatus[order.estado]]}<ChevronRight />
     </button>}
     <OrderDetails order={order} />
+    {onDispatched && <DeliveryDispatch order={order} onAssigned={onDispatched} />}
     {['web', 'kiosco'].includes(order.origen) && order.estado === 'recibido' && !order.pagado_en &&
       <button className="table-action order-cancel" onClick={() => {
         if (window.confirm('¿Cancelar este pedido?')) update(order, 'cancelado');
@@ -652,12 +687,14 @@ function Staff({ userId, rows, done, notify }) {
       <form className="inline-form" onSubmit={invite}>
         <input name="nombre" required placeholder="Nombre completo" aria-label="Nombre completo" />
         <input name="email" type="email" required placeholder="Correo" aria-label="Correo" />
-        <select name="rol" aria-label="Rol"><option value="vendedor">Vendedor</option><option value="admin">Administrador</option></select>
+        <label>Rol <select name="rol" defaultValue="vendedor">
+          {Object.entries(staffRoles).map(([value, { label }]) => <option key={value} value={value}>{label}</option>)}
+        </select></label>
         <button className="primary-button" disabled={busy}>Enviar invitación</button>
       </form>
     </Panel>
     <Panel title="Equipo">
-      <DataTable rows={rows} fields={['nombre','email','rol','activo','creado_en']} action={(row) =>
+      <DataTable rows={rows.map((row) => ({ ...row, rol: staffRoles[row.rol]?.label || row.rol }))} fields={['nombre','email','rol','activo','creado_en']} action={(row) =>
         <button className="table-action" disabled={busy || row.user_id === userId} onClick={() => toggle(row)}>
           {row.activo ? 'Revocar acceso' : 'Reactivar acceso'}
         </button>} />
@@ -768,7 +805,7 @@ function ReviewModeration({ notify }) {
   </Panel>;
 }
 
-function Sales({ rows }) { return <DataTable rows={rows} fields={['fecha','total','metodo_pago','estado','vendedor_id']} />; }
+function Sales({ rows }) { return <DataTable rows={rows} fields={['fecha','total','metodo_pago','estado','vendedor_id']} action={(sale) => sale.estado === 'completada' && <SaleReceipt saleId={sale.id} />} />; }
 function DataTable({ rows, fields, action }) { return rows?.length ? <div className="table-wrap"><table><thead><tr>{fields.map((field) => <th key={field}>{field.replaceAll('_',' ')}</th>)}{action && <th>Acciones</th>}</tr></thead><tbody>{rows.map((row, index) => <tr key={row.id || row.user_id || index}>{fields.map((field) => <td key={field}>{field.includes('fecha') || field.includes('creado') ? dateTime(row[field]) : typeof row[field] === 'boolean' ? (row[field] ? 'Sí' : 'No') : String(row[field] ?? '—')}</td>)}{action && <td>{action(row)}</td>}</tr>)}</tbody></table></div> : <Empty icon={Package} text="Aún no hay registros." />; }
 function Panel({ title, subtitle, action, children }) { return <section className="panel"><header><div><h2>{title}</h2>{subtitle && <p>{subtitle}</p>}</div>{action}</header>{children}</section>; }
 function Metric({ label, value, warning }) { return <article className={`metric ${warning ? 'warning' : ''}`}><span>{label}</span><b>{value}</b></article>; }

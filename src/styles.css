@@ -108,3 +108,7 @@ button.table-plan__tile:hover { border-color: #6194b1; }
   .table-plan__joined button { max-width: none; }
 }
 .dashboard-screen-links { display: flex; flex-wrap: wrap; gap: .65rem; }
+
+.dashboard-head { gap: .7rem; flex-wrap: wrap; }
+.dashboard-head-actions { display: flex; align-items: center; gap: .5rem; }
+.dashboard-head-actions .primary-button { white-space: nowrap; background: #12618e; }

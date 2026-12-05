@@ -1,0 +1,3 @@
+Modelo de voz: Vosk Small Spanish 0.42, publicado por Alpha Cephei bajo Apache 2.0.
+Fuente: https://alphacephei.com/vosk/models
+El archivo ZIP oficial se empaquetó como TAR.GZ para Vosk Browser. El contenido del modelo se conservó.

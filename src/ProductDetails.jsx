@@ -1,19 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, X } from 'lucide-react';
 import { money } from './lib/format';
+import { configuredProduct, initialProductExtras, productOptionGroups } from './lib/productOptions';
 
 export function ProductDetails({ product, editing, combo, remaining, close, add }) {
   const dialog = useRef(null);
   const options = product.extras_web || [];
   const exhausted = new Set(product.exhaustedOptions || []);
   const available = options.filter((option) => !exhausted.has(option.id));
+  const units = editing?.cantidad || 1;
   const blocked = remaining <= 0 || exhausted.has('');
-  const groups = Map.groupBy(options.filter((option) => option.grupo), (option) => option.grupo);
-  const [selected, setSelected] = useState(() => [
-    ...(editing?.extras || []).filter(({ id }) => !exhausted.has(id)).map(({ id }) => id),
-    ...Array.from(groups.values()).filter((group) => !group.some((option) => !exhausted.has(option.id) && editing?.extras?.some(({ id }) => id === option.id)))
-      .map((group) => (group.find((option) => option.predeterminado && !exhausted.has(option.id)) || group.find((option) => !exhausted.has(option.id)))?.id),
-  ]);
+  const groups = productOptionGroups(product);
+  const [selected, setSelected] = useState(() => initialProductExtras(product, editing?.extras)
+    .map(({ id }) => id));
   const selectGroup = (group, option) => setSelected((current) => [
     ...current.filter((id) => !group.some((row) => row.id === id)), option.id,
   ]);
@@ -27,7 +26,7 @@ export function ProductDetails({ product, editing, combo, remaining, close, add 
   const sugarCount = sugar.findIndex((option) => selected.includes(option.id)) + 1;
   const extras = available.filter((extra) => selected.includes(extra.id));
   const missingGroup = Array.from(groups.values()).some((group) => !group.some((option) => extras.includes(option)));
-  const precio = Number(product.precio) + extras.reduce((sum, extra) => sum + Number(extra.precio), 0);
+  const item = configuredProduct(product, extras);
   return <dialog ref={dialog} className="product-details" aria-labelledby="product-details-title" onCancel={close}
     onClick={(event) => { if (event.target === event.currentTarget) close(); }}>
     <div className="product-details__body">
@@ -102,8 +101,8 @@ export function ProductDetails({ product, editing, combo, remaining, close, add 
           </label>)}
         </fieldset>}
         <button className="primary-button wide" disabled={blocked || missingGroup}
-          onClick={() => add({ ...product, precio, extras, lineId: JSON.stringify([product.id, extras.map((extra) => extra.id).sort()]) })}>
-          {blocked || missingGroup ? 'Sin unidades disponibles' : `${editing ? "Guardar cambios" : "Agregar al pedido"} · ${money(precio * (editing?.cantidad || 1))}`}
+          onClick={() => add(item)}>
+          {blocked || missingGroup ? 'Sin unidades disponibles' : `${editing ? "Guardar cambios" : "Agregar al pedido"} · ${money(item.precio * units)}`}
         </button>
       </div>
     </div>

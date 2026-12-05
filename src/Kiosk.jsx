@@ -1,14 +1,19 @@
+import { KioskVoice } from './KioskVoice';
+import { KioskAttract } from './KioskAttract';
+import { KioskWelcome } from './KioskWelcome';
 import { catalogPhoto } from './lib/catalogPhotos';
 import { Armchair, Banknote, QrCode, Pencil, ChevronLeft } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { Check, Coffee, IceCreamCone, Sandwich, CakeSlice, CupSoda, ShoppingBag, Utensils } from 'lucide-react';
+import { Check, Coffee, IceCreamCone, Sandwich, CakeSlice, CupSoda, ShoppingBag, Plus, ArrowRight, Utensils } from 'lucide-react';
 import { ProductDetails } from './ProductDetails';
 import { adjustCart, cartLimit, cartTotal, money, normalizeCart } from './lib/format';
+import { configuredProduct, initialProductExtras, productOptionGroups } from './lib/productOptions';
+import { voiceExtraSuggestions } from './lib/kioskVoiceOrder';
 import { loadAvailability } from './lib/sales';
 import { supabase, unwrap } from './lib/supabase';
 import './kiosk.css';
 
-const icons = { Cafés: Coffee, Emparedados: Sandwich, Batidos: CupSoda, Postres: CakeSlice, Helados: IceCreamCone };
+const icons = { 'Bebidas frías': CupSoda, Cafés: Coffee, Emparedados: Sandwich, Batidos: CupSoda, Postres: CakeSlice, Helados: IceCreamCone };
 
 async function loadMenu() {
   if (!supabase) throw new Error('La conexión del kiosco todavía no está configurada.');
@@ -24,7 +29,7 @@ async function loadMenu() {
 
 export function Kiosk() {
   const [products, setProducts] = useState([]);
-  const [stage, setStage] = useState('inicio');
+  const [stage, setStage] = useState('videos');
   const [category, setCategory] = useState('Todo');
   const [mode, setMode] = useState('recoger');
   const [table, setTable] = useState('');
@@ -37,8 +42,17 @@ export function Kiosk() {
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const [idle, setIdle] = useState(false);
+  const [voiceTarget, setVoiceTarget] = useState(null);
+  const registerActivity = useRef(null);
   const request = useRef(null);
   const busy = useRef(false);
+  const menuHeading = useRef(null);
+  const checkoutHeading = useRef(null);
+
+  useEffect(() => {
+    if (stage === 'menu' && !loading) menuHeading.current?.focus();
+    if (stage === 'confirmar') checkoutHeading.current?.focus();
+  }, [stage, loading]);
 
   const refresh = async () => {
     setLoading(true);
@@ -49,23 +63,25 @@ export function Kiosk() {
   };
   useEffect(() => { refresh(); }, []);
 
-  const reset = () => {
-    setStage('inicio'); setCart([]); setDetail(null); setReceipt(null);
+  const reset = (nextStage = 'videos') => {
+    setStage(nextStage); setCart([]); setDetail(null); setReceipt(null); setVoiceTarget(null);
     setCategory('Todo'); setTable(''); setPaymentMethod('qr'); setPaymentStatus('pendiente'); setError(''); setIdle(false); request.current = null;
   };
   useEffect(() => {
-    if (stage === 'inicio' || sending) return;
+    if (stage === 'videos' || sending) return;
     let timer;
     let expiry;
     const touch = () => {
       clearTimeout(timer); clearTimeout(expiry); setIdle(false);
       if (stage === 'listo') timer = setTimeout(reset, paymentStatus === 'pendiente' ? 120000 : 25000);
+      else if (stage === 'inicio') timer = setTimeout(reset, 30000);
       else timer = setTimeout(() => { setIdle(true); expiry = setTimeout(reset, 15000); }, 90000);
     };
+    registerActivity.current = touch;
     touch();
     window.addEventListener('pointerdown', touch);
     window.addEventListener('keydown', touch);
-    return () => { clearTimeout(timer); clearTimeout(expiry); window.removeEventListener('pointerdown', touch); window.removeEventListener('keydown', touch); };
+    return () => { registerActivity.current = null; clearTimeout(timer); clearTimeout(expiry); window.removeEventListener('pointerdown', touch); window.removeEventListener('keydown', touch); };
   }, [stage, sending, paymentStatus]);
   useEffect(() => {
     if (stage !== 'listo' || paymentStatus !== 'pendiente') return;
@@ -94,6 +110,7 @@ export function Kiosk() {
   };
   const units = (id) => cart.reduce((total, row) => total + (row.id === id ? row.cantidad : 0), 0);
   const change = (item, amount) => {
+    if ((item.lineId || item.id) === voiceTarget?.lineId) setVoiceTarget(null);
     request.current = null;
     setCart((current) => adjustCart(current, item, amount));
   };
@@ -105,10 +122,55 @@ export function Kiosk() {
     request.current = null;
     const row = detail.editing;
     setCart((current) => row
-      ? adjustCart(current.filter((item) => (item.lineId || item.id) !== (row.lineId || row.id)), product, row.cantidad)
+      ? adjustCart(adjustCart(current, row, -row.cantidad), product, row.cantidad)
       : adjustCart(current, product, 1));
+    if (row && (row.lineId || row.id) === voiceTarget?.lineId) setVoiceTarget(null);
     setDetail(null);
   };
+
+  const lastVoiceItem = cart.find((item) => item.lineId === voiceTarget?.lineId && item.lineId);
+  const lastVoiceProduct = products.find(({ id }) => id === lastVoiceItem?.id);
+  const addVoiceOrder = ({ product, extras, quantity, updating }) => {
+    registerActivity.current?.();
+    const target = updating ? lastVoiceItem : null;
+    if (updating && (!target || target.id !== product.id)) {
+      return { warning: 'Ese producto ya no está en tu pedido. Dime qué quieres agregar.' };
+    }
+    const unitsToAdd = updating ? voiceTarget.quantity : quantity;
+    const available = updating ? target.cantidad : cartLimit(product) - units(product.id);
+    if (unitsToAdd > available) return {
+      warning: available > 0
+        ? 'Quedan ' + available + ' unidades de ' + product.nombre + '.'
+        : 'Ese producto está agotado.',
+    };
+    if (extras.some((extra) => product.exhaustedOptions?.includes(extra.id))) {
+      return { warning: 'Esa opción está agotada. Puedes elegir otra.' };
+    }
+
+    const previousExtras = (target?.extras || []).filter((current) => !extras.some((extra) =>
+      extra.id === current.id || (extra.grupo && extra.grupo === current.grupo)));
+    const requested = [...previousExtras, ...extras];
+    const selected = initialProductExtras(product, requested);
+    const missing = Array.from(productOptionGroups(product)).some(([group, choices]) => {
+      const option = selected.find(({ grupo }) => grupo === group);
+      return !option || (!requested.includes(option) && !option.predeterminado && Number(option.precio) > 0
+        && choices.some((choice) => choice.predeterminado));
+    });
+    if (missing) return { warning: 'La preparación habitual está agotada. Mira las opciones en la carta.' };
+
+    const item = configuredProduct(product, selected);
+    request.current = null;
+    setCart((current) => adjustCart(target ? adjustCart(current, target, -unitsToAdd) : current, item, unitsToAdd));
+    setVoiceTarget({ lineId: item.lineId, quantity: unitsToAdd });
+    return { suggestions: voiceExtraSuggestions(product, selected), units: unitsToAdd, total: item.precio * unitsToAdd };
+  };
+  const openCheckout = () => {
+    if (!cart.length) return false;
+    setError('');
+    setStage('confirmar');
+    return true;
+  };
+
   const submit = async (event) => {
     event.preventDefault();
     if (busy.current || !cart.length) return;
@@ -134,42 +196,66 @@ export function Kiosk() {
   };
 
   const tabs = ['Todo', ...new Set(products.map((product) => product.categoria))];
+  const menuSections = Map.groupBy(
+    products.filter((product) => category === 'Todo' || product.categoria === category),
+    ({ categoria }) => categoria,
+  );
+  const featuredCoffee = products.find(({ nombre }) => nombre === 'Capuchino');
+  const featuredDessert = products.find(({ nombre }) => nombre === 'Brownie');
+  const showPairing = !loading && !error && category === 'Todo' && featuredCoffee && featuredDessert;
   const count = cart.reduce((total, item) => total + item.cantidad, 0);
+  if (stage === 'videos') return <main className="kiosk"><KioskAttract onWake={() => setStage('inicio')} /></main>;
   return <main className="kiosk">
     <header className="kiosk-header">
-      <img src="/assets/atipax-mark.png" alt="" /><strong>ATIPAX <span>CAFETERÍA</span></strong>
+      <span className="kiosk-brand-icon" aria-hidden="true"><Coffee /></span><strong>ATIPAX <span>CAFETERÍA</span></strong>
       {(stage === 'menu' || stage === 'confirmar') && <button type="button" disabled={sending} onClick={() => {
-        if (!cart.length || window.confirm('¿Vaciar el pedido y volver al inicio?')) reset();
+        if (!cart.length || window.confirm('¿Vaciar el pedido y volver al inicio?')) reset('inicio');
       }}>Volver al inicio</button>}
     </header>
-    {stage === 'inicio' && <section className="kiosk-welcome">
-      <div className="kiosk-promo">
-        <div><span>PUBLICIDAD DE DEMOSTRACIÓN</span><h1>Tu pausa<br />a tu gusto.</h1>
-          <p>Café, algo dulce o un emparedado recién tostado.</p></div>
-      </div>
-      <h2>¿Dónde vas a disfrutar tu pedido?</h2>
-      <div className="kiosk-modes">
-        <button onClick={() => openMenu('mesa')}><Utensils /> Comer aquí</button>
-        <button onClick={() => openMenu('recoger')}><ShoppingBag /> Para llevar</button>
-      </div>
-    </section>}
+    {stage === 'inicio' && <KioskWelcome onStart={openMenu} />}
     {stage === 'menu' && <section className="kiosk-menu">
-      <div className="kiosk-menu-heading"><h1>Elige tus favoritos</h1><span>{mode === 'mesa' ? 'Comer aquí' : 'Para llevar'}</span></div>
+      <header className="kiosk-menu-heading">
+        <h1 ref={menuHeading} tabIndex={-1}>La carta<em>.</em></h1>
+        <span className="kiosk-menu-mode">{mode === 'mesa' ? <Utensils aria-hidden="true" /> : <ShoppingBag aria-hidden="true" />}
+          {mode === 'mesa' ? 'Comer aquí' : 'Para llevar'}</span>
+      </header>
+      {!loading && !error && <KioskVoice products={products} recentProduct={lastVoiceProduct}
+        onOrder={addVoiceOrder} onCheckout={openCheckout} onActivity={() => registerActivity.current?.()} paused={Boolean(detail)} />}
       <nav className="kiosk-tabs" aria-label="Categorías">
         {tabs.map((name) => { const Icon = icons[name] || Coffee; return <button key={name} aria-pressed={category === name} onClick={() => setCategory(name)}><Icon />{name}</button>; })}
       </nav>
-      <aside className="kiosk-offer"><Coffee /><div><b>Pausa Atipax</b><span>Prueba un capuchino con brownie · sugerencia de demostración</span></div></aside>
+      {showPairing && <aside className="kiosk-offer" aria-label="Sugerencia de la carta">
+        <div className="kiosk-offer-photos" aria-hidden="true">
+          <img src={featuredCoffee.imagen_url} alt="" />
+          <img src={featuredDessert.imagen_url} alt="" />
+        </div>
+        <div className="kiosk-offer-copy"><h2>Café y algo dulce</h2><p>Capuchino con brownie</p></div>
+        <button type="button" onClick={() => choose(featuredCoffee)}
+          disabled={units(featuredCoffee.id) >= cartLimit(featuredCoffee)}>
+          Elegir capuchino <ArrowRight aria-hidden="true" />
+        </button>
+      </aside>}
       {loading && <p role="status">Cargando carta…</p>}
       {!loading && error && <div role="alert"><p>{error}</p><button onClick={refresh}>Reintentar</button></div>}
-      {!loading && <div className="kiosk-grid">{products.filter((product) => category === 'Todo' || product.categoria === category).map((product) => {
-        const Icon = icons[product.categoria] || Coffee;
-        const full = units(product.id) >= cartLimit(product);
-        return <button className="kiosk-product" key={product.id} disabled={full} onClick={() => choose(product)}>
-          <span className="kiosk-product-image">{product.imagen_url ? <img src={product.imagen_url} alt="" /> : <Icon />}</span>
-          <span className="kiosk-product-info"><b>{product.nombre}</b><span>{full ? 'Sin unidades para agregar' : money(product.precio)}</span></span>
-        </button>;
-      })}</div>}
-      <footer className="kiosk-dock"><button disabled={!count} onClick={() => { setError(''); setStage('confirmar'); }}>
+      {!loading && !error && <div className="kiosk-catalog">
+        {Array.from(menuSections, ([name, items]) => <section className="kiosk-catalog-section" key={name} aria-label={name}>
+          <h2>{name}</h2>
+          <ul className="kiosk-grid">{items.map((product) => {
+            const Icon = icons[product.categoria] || Coffee;
+            const full = units(product.id) >= cartLimit(product);
+            return <li key={product.id}><button className="kiosk-product" disabled={full} onClick={() => choose(product)}>
+              <span className="kiosk-product-image">{product.imagen_url
+                ? <img src={product.imagen_url} alt="" loading="lazy" decoding="async" />
+                : <Icon aria-hidden="true" />}</span>
+              <span className="kiosk-product-info"><b>{product.nombre}</b>
+                <span className="kiosk-product-price">{full ? 'Agotado' : money(product.precio)}</span>
+              </span>
+              {!full && <span className="kiosk-product-add" aria-hidden="true"><Plus /></span>}
+            </button></li>;
+          })}</ul>
+        </section>)}
+      </div>}
+      <footer className="kiosk-dock"><button disabled={!count} onClick={openCheckout}>
         <ShoppingBag /> Ver pedido · {count}<strong>{money(cartTotal(cart))}</strong>
       </button></footer>
     </section>}
@@ -179,7 +265,7 @@ export function Kiosk() {
       </button>
       <header className="kiosk-review-heading">
         <span className="kiosk-service">{mode === 'mesa' ? <Armchair /> : <ShoppingBag />}{mode === 'mesa' ? 'Comer aquí' : 'Para llevar'}</span>
-        <h1>Tu pedido</h1>
+        <h1 ref={checkoutHeading} tabIndex={-1}>Tu pedido</h1>
       </header>
       <div className="kiosk-review-layout">
         <div className="kiosk-review-items">
@@ -241,10 +327,10 @@ export function Kiosk() {
         {paymentStatus === 'pagado' && <><b>Pago registrado</b><p>Ya puedes esperar tu pedido. Conserva tu número.</p></>}
         {paymentStatus === 'cancelado' && <p>Pedido cancelado. Consulta en caja si necesitas ayuda.</p>}
       </div>
-      <button className="kiosk-primary" onClick={reset}>Terminar</button></section>}
+      <button className="kiosk-primary" onClick={() => reset()}>Terminar</button></section>}
     {detail && <ProductDetails product={detail.product} editing={detail.editing}
       remaining={cartLimit(detail.product) - units(detail.product.id) + (detail.editing?.cantidad || 0)}
       close={() => setDetail(null)} add={saveOptions} />}
-    {idle && <aside className="kiosk-idle" role="status">El kiosco volverá al inicio en 15 segundos.<button onClick={() => setIdle(false)}>Continuar pedido</button></aside>}
+    {idle && <aside className="kiosk-idle" role="status">El kiosco volverá al inicio en 15 segundos.<button onClick={() => registerActivity.current?.()}>Continuar pedido</button></aside>}
   </main>;
 }
