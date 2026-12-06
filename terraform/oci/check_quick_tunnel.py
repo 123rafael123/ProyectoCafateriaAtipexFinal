@@ -30,7 +30,9 @@ def capture_console(compute, instance_id):
         if ready.data.lifecycle_state != "SUCCEEDED":
             return ""
         response = compute.get_console_history_content(capture.id)
-        return response.data.content.decode("utf-8", errors="replace")
+        payload = response.data
+        content = payload if isinstance(payload, bytes) else payload.content
+        return content.decode("utf-8", errors="replace")
     finally:
         compute.delete_console_history(capture.id)
 

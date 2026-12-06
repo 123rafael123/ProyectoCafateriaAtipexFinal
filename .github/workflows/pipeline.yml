@@ -142,6 +142,7 @@ jobs:
           for path in / /login /kiosco; do
             curl --fail --silent --show-error --retry 3 --max-time 15 "$url$path" -o /dev/null
           done
+          printf 'Enlace público verificado %s\n' "$url"
           printf '### Atipax · enlace temporal\n\n- [Web](%s/)\n- [Equipo](%s/login)\n- [Kiosco](%s/kiosco)\n' "$url" "$url" "$url" >> "$GITHUB_STEP_SUMMARY"
       - name: Preview destruction
         if: inputs.operation == 'plan_destroy' || inputs.operation == 'destroy'
