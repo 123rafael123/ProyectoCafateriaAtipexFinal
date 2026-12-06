@@ -16,13 +16,15 @@ Deno.serve(async (req) => {
     const url = Deno.env.get("SUPABASE_URL")!;
     const token = req.headers.get("Authorization")?.match(/^Bearer (.+)$/i)?.[1];
     if (!token) return json({ error: "Autenticación requerida" }, 401);
-    const caller = createClient(url, Deno.env.get("SUPABASE_ANON_KEY")!);
+    const caller = createClient(url, Deno.env.get("SUPABASE_ANON_KEY")!, {
+      global: { headers: { Authorization: `Bearer ${token}` } },
+    });
     const { data: { user } } = await caller.auth.getUser(token);
     if (!user) return json({ error: "Sesión inválida" }, 401);
 
     const admin = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
-    const { data: profile } = await admin.from("perfiles_web").select("rol,activo").eq("user_id", user.id).maybeSingle();
-    if (profile?.rol !== "admin" || !profile.activo) return json({ error: "Se requiere un administrador activo" }, 403);
+    const { data: role, error: roleError } = await caller.rpc("web_rol");
+    if (roleError || role !== "admin") return json({ error: "Se requiere un administrador activo" }, 403);
     const redirectTo = Deno.env.get("ATIPAX_INVITE_REDIRECT");
     if (!redirectTo) return json({ error: "Configura el enlace de activación de Atipax antes de invitar al equipo." }, 503);
 

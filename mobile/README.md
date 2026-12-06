@@ -16,6 +16,20 @@ Abre el código QR en Expo Go compatible con SDK 58. Para un emulador o disposit
 
 La conexión de serie usa el proyecto público de Atipax. Para una base de prueba, crea un archivo `.env.local` con `EXPO_PUBLIC_SUPABASE_URL` y `EXPO_PUBLIC_SUPABASE_KEY`, usando la clave publicable del proyecto de prueba.
 
+## Integración con la base de Atipax
+
+Supabase Auth identifica cada cuenta. `perfiles_web` relaciona `user_id` con el rol y el estado `activo`. La app debe consultar su propio perfil después de iniciar sesión y usar la sesión para las consultas. La base aplica los permisos en RLS y en las funciones SQL.
+
+| Rol en la base | Operaciones |
+|---|---|
+| `comprador` | Registro público, catálogo, `mobile_crear_pedido` y `mobile_mis_pedidos`. |
+| `mesero` | Mesas activas, `web_crear_pedido_mesero`, cola y detalle de las comandas. |
+| `delivery` | `web_pedidos_delivery` y `web_avanzar_pedido_delivery` para los repartos asignados. |
+| `vendedor` | Caja web, recibe pedidos y asigna repartos. |
+| `admin` | Panel web, equipo, inventario y auditoría. |
+
+Las comandas y los pedidos de clientes se guardan en `pedidos` y llegan a la misma caja. Usa la URL y la clave publicable que están en `mobile/api.js`. La app inicia sesión con cuentas individuales. Crea meseros y repartidores desde Equipo en la web.
+
 ## Flujo de las tres cuentas
 
 - Cliente: se registra con su correo, personaliza el pedido y elige recoger o pedir a domicilio. Puede consultar el avance y los productos de sus pedidos. El pago se acuerda en caja o al recibir.
