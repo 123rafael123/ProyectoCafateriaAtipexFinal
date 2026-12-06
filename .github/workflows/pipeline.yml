@@ -129,6 +129,20 @@ jobs:
             url="http://$(terraform output -raw instance_public_ip)/healthz"
           fi
           curl --fail --silent --show-error --retry 30 --retry-all-errors --retry-delay 10 --max-time 15 "$url" -o /dev/null
+      - name: Verify public Cloudflare tunnel
+        if: >-
+          (inputs.operation == '' || inputs.operation == 'deploy') &&
+          vars.ATIPAX_DEMO_TUNNEL == 'true' && vars.ATIPAX_DOMAIN == ''
+        timeout-minutes: 6
+        run: |
+          python3 -m venv "$RUNNER_TEMP/atipax-oci-tools"
+          python="$RUNNER_TEMP/atipax-oci-tools/bin/python"
+          "$python" -m pip install --quiet oci==2.193.0
+          url=$("$python" check_quick_tunnel.py "$(terraform output -raw instance_id)")
+          for path in / /login /kiosco; do
+            curl --fail --silent --show-error --retry 3 --max-time 15 "$url$path" -o /dev/null
+          done
+          printf '### Atipax · enlace temporal\n\n- [Web](%s/)\n- [Equipo](%s/login)\n- [Kiosco](%s/kiosco)\n' "$url" "$url" "$url" >> "$GITHUB_STEP_SUMMARY"
       - name: Preview destruction
         if: inputs.operation == 'plan_destroy' || inputs.operation == 'destroy'
         run: terraform plan -destroy -input=false -out=tfplan
