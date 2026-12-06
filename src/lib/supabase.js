@@ -1,8 +1,12 @@
 import { createClient } from '@supabase/supabase-js';
 import { publicDemo } from './sitePaths.js';
 
-const url = import.meta.env.VITE_SUPABASE_URL;
-const key = import.meta.env.VITE_SUPABASE_ANON_KEY;
+const configuredUrl = import.meta.env.VITE_SUPABASE_URL?.trim();
+const configuredKey = import.meta.env.VITE_SUPABASE_ANON_KEY?.trim();
+const hasOverride = configuredUrl || configuredKey;
+
+const url = hasOverride ? configuredUrl : 'https://ewsmjponrzfmhkirmxgn.supabase.co';
+const key = hasOverride ? configuredKey : 'sb_publishable_mtx9MSUYNl1yzkBCauTtCQ_XsoTwYbf';
 
 function demoFetch(input, init) {
   const request = new Request(input, init);

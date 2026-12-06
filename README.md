@@ -58,9 +58,8 @@ Con Node.js 22.12 o superior, clona el repositorio y abre una rama a partir de a
 En PowerShell, ejecuta:
 
 ```powershell
-Copy-Item .env.example .env.local
 npm ci
 npm run dev
 ```
 
-Abre la URL local que imprime Vite. La aplicación usa Supabase en línea de LosTucumanos con una clave pública. Los pedidos que envíes se guardan en ese proyecto compartido. Para probar cambios de base de datos, utiliza otro proyecto y configura sus valores en .env.local. Las funciones y migraciones están en supabase/.
+Abre la URL local que imprime Vite y entra a **Equipo** con tu cuenta. La web trae la URL y la clave publicable del Supabase de Atipax, así que puedes iniciar sesión con un clon nuevo. Los pedidos que envíes se guardan en ese proyecto compartido. Si usas otro proyecto, configura juntos VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY en .env.local y reinicia Vite. Las funciones y migraciones están en supabase/.
