@@ -26,6 +26,27 @@
     - name: Habilitar firewall
       ansible.builtin.command: ufw --force enable
       changed_when: false
+    - name: Instalar las reglas web antes del rechazo predeterminado de OCI
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/atipax-web-ingress.service
+        mode: '0644'
+        content: |
+          [Unit]
+          Description=Allow Atipax web ports in the OCI guest firewall
+          After=ufw.service netfilter-persistent.service
+          [Service]
+          Type=oneshot
+          RemainAfterExit=yes
+          ExecStart=/bin/sh -ec '/usr/sbin/iptables -w -C INPUT -p tcp -m multiport --dports 80,443 -j ACCEPT || /usr/sbin/iptables -w -I INPUT 1 -p tcp -m multiport --dports 80,443 -j ACCEPT'
+          [Install]
+          WantedBy=multi-user.target
+      register: atipax_ingress_unit
+    - name: Aplicar las reglas web persistentes
+      ansible.builtin.systemd:
+        name: atipax-web-ingress
+        enabled: true
+        daemon_reload: "{{ atipax_ingress_unit.changed }}"
+        state: "{{ 'restarted' if atipax_ingress_unit.changed else 'started' }}"
     - name: Descargar la imagen de esta revisión
       ansible.builtin.command: "docker pull {{ docker_image }}"
       changed_when: false
