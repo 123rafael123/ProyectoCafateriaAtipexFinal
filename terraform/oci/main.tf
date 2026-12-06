@@ -146,16 +146,17 @@ resource "oci_core_instance" "web" {
     user_data = base64encode(templatefile("${path.module}/cloud-init.yaml.tftpl", {
       playbook      = filebase64("${path.module}/ansible/atipax.yml")
       bootstrap     = filebase64("${path.module}/ansible/deploy.sh")
-      configuration = base64encode(jsonencode({ docker_image = var.docker_image, domain = var.domain, admin_cidr = var.admin_cidr }))
+      configuration = base64encode(jsonencode({ docker_image = var.docker_image, domain = var.domain, admin_cidr = var.admin_cidr, demo_tunnel = var.demo_tunnel }))
     }))
   }
 }
 resource "terraform_data" "release" {
   triggers_replace = {
-    image     = var.docker_image
-    bootstrap = filesha256("${path.module}/ansible/deploy.sh")
-    playbook  = filesha256("${path.module}/ansible/atipax.yml")
-    domain    = var.domain
+    image       = var.docker_image
+    bootstrap   = filesha256("${path.module}/ansible/deploy.sh")
+    playbook    = filesha256("${path.module}/ansible/atipax.yml")
+    domain      = var.domain
+    demo_tunnel = var.demo_tunnel
   }
 }
 

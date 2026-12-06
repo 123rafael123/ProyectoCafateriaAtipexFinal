@@ -98,3 +98,9 @@ variable "docker_image" {
   type        = string
   default     = "t3blancofernande/atipax-cafeteria:latest"
 }
+
+variable "demo_tunnel" {
+  description = "Publicar una URL temporal de Cloudflare para la presentación."
+  type        = bool
+  default     = false
+}

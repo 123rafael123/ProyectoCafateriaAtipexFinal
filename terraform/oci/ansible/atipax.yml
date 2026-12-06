@@ -97,3 +97,32 @@
         name: caddy
         enabled: true
         state: "{{ 'restarted' if caddy_config.changed else 'started' }}"
+    - name: Iniciar el túnel temporal de Cloudflare
+      when: (demo_tunnel | bool) and not domain
+      block:
+        - name: Configurar servicio del túnel
+          ansible.builtin.copy:
+            dest: /etc/systemd/system/atipax-demo-tunnel.service
+            mode: '0644'
+            content: |
+              [Unit]
+              After=atipax.service network-online.target
+              Wants=network-online.target
+              Requires=atipax.service
+              [Service]
+              ExecStartPre=-/usr/bin/docker rm -f atipax-demo-tunnel
+              ExecStart=/usr/bin/docker run --rm --network host --name atipax-demo-tunnel --cap-drop ALL cloudflare/cloudflared:latest tunnel --no-autoupdate --protocol http2 --url http://127.0.0.1:8080
+              ExecStop=/usr/bin/docker stop atipax-demo-tunnel
+              Restart=on-failure
+              RestartSec=10
+              StandardOutput=journal+console
+              StandardError=journal+console
+              [Install]
+              WantedBy=multi-user.target
+          register: demo_tunnel_unit
+        - name: Habilitar el túnel temporal
+          ansible.builtin.systemd:
+            name: atipax-demo-tunnel
+            enabled: true
+            daemon_reload: "{{ demo_tunnel_unit.changed }}"
+            state: "{{ 'restarted' if demo_tunnel_unit.changed else 'started' }}"
