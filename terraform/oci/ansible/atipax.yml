@@ -72,6 +72,14 @@
         enabled: true
         daemon_reload: true
         state: "{{ 'restarted' if atipax_unit.changed else 'started' }}"
+    - name: Crear directorio para el enlace de demostración
+      ansible.builtin.file:
+        path: /var/lib/atipax
+        state: directory
+        owner: root
+        group: root
+        mode: '0755'
+      when: (demo_tunnel | bool) and not domain
     - name: Configurar proxy y certificado HTTPS
       ansible.builtin.copy:
         dest: /etc/caddy/Caddyfile
@@ -86,6 +94,14 @@
               handle /healthz {
                   reverse_proxy 127.0.0.1:8080
               }
+          {% if demo_tunnel | bool %}
+              handle /__atipax/tunnel-url {
+                  root * /var/lib/atipax
+                  rewrite * /tunnel-url
+                  header Cache-Control "no-store"
+                  file_server
+              }
+          {% endif %}
               handle {
                   respond 404
               }
@@ -99,7 +115,23 @@
         state: "{{ 'restarted' if caddy_config.changed else 'started' }}"
     - name: Iniciar el túnel temporal de Cloudflare
       when: (demo_tunnel | bool) and not domain
+      vars:
+        cloudflared_version: '2026.12.0'
+        cloudflared_arch: "{{ {'aarch64': 'arm64', 'x86_64': 'amd64'}[ansible_facts['architecture']] }}"
+        cloudflared_sha256:
+          arm64: '113022beb797eb4bb1fa4a32f451aac7ea013dbfad1a55ee22b59c424bf2d373'
+          amd64: '55a73f40dfac9bee4a3bde83d8e8ff9364ba35816c4921adca949dc4fb9ba3ef'
       block:
+        - name: Descargar el conector oficial de Cloudflare
+          ansible.builtin.get_url:
+            url: "https://github.com/cloudflare/cloudflared/releases/download/{{ cloudflared_version }}/cloudflared-linux-{{ cloudflared_arch }}"
+            checksum: "sha256:{{ cloudflared_sha256[cloudflared_arch] }}"
+            dest: "/usr/local/bin/cloudflared-{{ cloudflared_version }}"
+            mode: '0755'
+          register: cloudflared_binary
+          retries: 3
+          delay: 5
+          until: cloudflared_binary is succeeded
         - name: Configurar servicio del túnel
           ansible.builtin.copy:
             dest: /etc/systemd/system/atipax-demo-tunnel.service
@@ -110,23 +142,36 @@
               Wants=network-online.target
               Requires=atipax.service
               [Service]
-              ExecStartPre=-/usr/bin/docker rm -f atipax-demo-tunnel
-              ExecStart=/usr/bin/docker run --rm --network host --name atipax-demo-tunnel --cap-drop ALL cloudflare/cloudflared:latest tunnel --no-autoupdate --protocol http2 --url http://127.0.0.1:8080
-              ExecStop=/usr/bin/docker stop atipax-demo-tunnel
+              StateDirectory=atipax
+              RuntimeDirectory=atipax-cloudflared
+              ExecStartPre=/usr/bin/rm -f /var/lib/atipax/tunnel-url /run/atipax-cloudflared/tunnel.log
+              ExecStart=/usr/local/bin/cloudflared-{{ cloudflared_version }} tunnel --no-autoupdate --logfile /run/atipax-cloudflared/tunnel.log --url http://127.0.0.1:8080
+              ExecStopPost=/usr/bin/rm -f /var/lib/atipax/tunnel-url
               Restart=always
               RestartSec=10
+              NoNewPrivileges=true
               StandardOutput=journal+console
               StandardError=journal+console
               [Install]
               WantedBy=multi-user.target
           register: demo_tunnel_unit
-        - name: Habilitar el túnel temporal
-          ansible.builtin.systemd:
-            name: atipax-demo-tunnel
-            enabled: true
-            daemon_reload: "{{ demo_tunnel_unit.changed }}"
-            state: "{{ 'restarted' if demo_tunnel_unit.changed else 'started' }}"
-        - name: Publicar la URL del túnel en la consola de OCI
+        - name: Instalar publicación del enlace temporal para CI
+          ansible.builtin.copy:
+            dest: /usr/local/bin/atipax-tunnel-status
+            mode: '0755'
+            content: |
+              #!/bin/sh
+              set -eu
+              log=/run/atipax-cloudflared/tunnel.log
+              [ -r "$log" ] || exit 0
+              url=$(grep -Eo 'https://[a-z0-9]+(-[a-z0-9]+)+[.]trycloudflare[.]com' "$log" | tail -n 1)
+              [ -n "$url" ] || exit 0
+              target=/var/lib/atipax/tunnel-url
+              [ "$(cat "$target" 2>/dev/null || true)" != "$url" ] || exit 0
+              printf '%s\n' "$url" > "$target.tmp"
+              chmod 0644 "$target.tmp"
+              mv -f "$target.tmp" "$target"
+        - name: Configurar servicio de publicación del enlace
           ansible.builtin.copy:
             dest: /etc/systemd/system/atipax-tunnel-status.service
             mode: '0644'
@@ -135,22 +180,26 @@
               After=atipax-demo-tunnel.service
               [Service]
               Type=oneshot
-              ExecStart=:/bin/sh -c 'url=$(/usr/bin/docker logs atipax-demo-tunnel 2>&1 | grep -Eo "https://[a-z0-9-]+[.]trycloudflare[.]com" | tail -1); if [ -n "$url" ]; then echo "ATIPAX_TUNNEL_URL $url"; fi'
-              StandardOutput=journal+console
-        - name: Repetir la URL mientras el túnel esté disponible
+              ExecStart=/usr/local/bin/atipax-tunnel-status
+        - name: Configurar actualización periódica del enlace
           ansible.builtin.copy:
             dest: /etc/systemd/system/atipax-tunnel-status.timer
             mode: '0644'
             content: |
               [Timer]
               OnActiveSec=5s
-              OnUnitActiveSec=20s
+              OnUnitActiveSec=10s
               AccuracySec=1s
               [Install]
               WantedBy=timers.target
-        - name: Habilitar la publicación periódica de la URL
+        - name: Habilitar el túnel temporal
+          ansible.builtin.systemd:
+            name: atipax-demo-tunnel
+            enabled: true
+            daemon_reload: true
+            state: "{{ 'restarted' if demo_tunnel_unit.changed or cloudflared_binary.changed else 'started' }}"
+        - name: Habilitar la actualización del enlace
           ansible.builtin.systemd:
             name: atipax-tunnel-status.timer
             enabled: true
-            daemon_reload: true
             state: started

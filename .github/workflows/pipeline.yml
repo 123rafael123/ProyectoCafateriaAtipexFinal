@@ -135,10 +135,7 @@ jobs:
           vars.ATIPAX_DEMO_TUNNEL == 'true' && vars.ATIPAX_DOMAIN == ''
         timeout-minutes: 10
         run: |
-          python3 -m venv "$RUNNER_TEMP/atipax-oci-tools"
-          python="$RUNNER_TEMP/atipax-oci-tools/bin/python"
-          "$python" -m pip install --quiet oci==2.193.0
-          url=$("$python" check_quick_tunnel.py "$(terraform output -raw instance_id)")
+          url=$(python3 check_quick_tunnel.py "$(terraform output -raw instance_public_ip)")
           for path in / /login /kiosco; do
             curl --fail --silent --show-error --retry 4 --retry-all-errors --retry-delay 3 --max-time 12 "$url$path" -o /dev/null
             printf 'Ruta verificada: %s\n' "$path"
