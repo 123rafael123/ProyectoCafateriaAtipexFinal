@@ -105,6 +105,7 @@ function Storefront({ go }) {
   const [detail, setDetail] = useState(null);
   const [combo, setCombo] = useState(null);
   const [editingLine, setEditingLine] = useState(null);
+  const [detailFromCart, setDetailFromCart] = useState(false);
   const inCart = (id) => cart.filter((item) => item.id === id).reduce((sum, item) => sum + item.cantidad, 0);
   const [products, setProducts] = useState([]), [promos, setPromos] = useState([]), [reviews, setReviews] = useState([]);
   const [cart, setCart] = useState(() => {
@@ -158,7 +159,8 @@ function Storefront({ go }) {
   const closeDetail = () => {
     setCombo(null);
     setDetail(null);
-    if (editingLine) setCartOpen(true);
+    if (editingLine || detailFromCart) setCartOpen(true);
+    setDetailFromCart(false);
     setEditingLine(null);
   };
   const editLine = (line) => {
@@ -210,7 +212,15 @@ function Storefront({ go }) {
     {quantity > 0 && <button className="mobile-order-button" type="button" aria-haspopup="dialog" onClick={() => setCartOpen(true)}>
       <ShoppingBag aria-hidden="true" /><span>Ver pedido · {quantity}</span><strong>{money(cartTotal(cart))}</strong>
     </button>}
-    <OrderCart open={cartOpen} items={cart} ready={!loading && products.length > 0} onClose={() => setCartOpen(false)}
+    <OrderCart open={cartOpen} items={cart} demo={publicDemo}
+      suggestions={products.filter((product) => !inCart(product.id) && cartLimit(product) > 0 && ['Postres','Cafés'].includes(product.categoria)).slice(0, 2)}
+      onSuggest={(product) => {
+        if (product.extras_web?.length) {
+          setCartOpen(false);
+          setDetail(product);
+          setDetailFromCart(true);
+        } else add(product);
+      }} ready={!loading && products.length > 0} onClose={() => setCartOpen(false)}
       onBrowse={() => { setCartOpen(false); requestAnimationFrame(() => document.getElementById('menu')?.scrollIntoView()); }}
       onChangeQuantity={changeQty} onEdit={editLine} onOrderPlaced={(receipt) => { setLastOrder(receipt); setCart([]); }} />
   </div>;

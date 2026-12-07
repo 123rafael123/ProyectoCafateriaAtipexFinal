@@ -202,3 +202,31 @@
 .inventory-extras__entry { display: grid; gap: .5rem; }
 .inventory-extras__entry details { padding: .5rem; border: 1px solid var(--line); border-radius: 8px; }
 .inventory-extras__entry summary { cursor: pointer; font-size: .85rem; }
+
+
+.order-cart { color:#173548; background:#faf6ef; }
+.order-cart__header { color:#fff9ef; background:#102c3b; border:0; }
+.order-cart__header p { color:#d8e5e9; }
+.order-cart__mark { background:#f5cf99; color:#173548; }
+.order-cart__close { background:#284957; color:#fff9ef; }
+.order-cart__close:hover { background:#3a5f70; }
+.order-cart__photo { width:clamp(3rem,15vw,5.25rem); }
+.order-cart__item,.order-cart__footer { border-color:#e6dacc; }
+.order-cart__primary { background:#14394a; color:#fff9ef; }
+.order-cart__primary > svg { vertical-align:middle; margin-left:.35rem; }
+.order-cart__total strong { color:#14394a; }
+.order-cart__extras { display:flex; flex-wrap:wrap; gap:.25rem; padding:0; margin:.35rem 0; list-style:none; }
+.order-cart__extras li { max-width:100%; overflow-wrap:anywhere; font-size:.76rem; color:#395765; background:#eaf2f2; border-radius:.35rem; padding:.15rem .35rem; }
+.order-cart__suggestions { margin-top:1.2rem; }
+.order-cart__suggestions h3 { margin-bottom:.45rem; font:600 1.2rem 'Playfair Display',Georgia,serif; }
+.order-cart__suggestions > div { display:grid; gap:.4rem; }
+.order-cart__suggestions button { display:flex; align-items:center; text-align:left; gap:.6rem; min-height:48px; padding:.4rem .65rem; color:#173548; border:1px solid #e6dacc; border-radius:.65rem; background:#fffdfa; }
+.order-cart__suggestions button:hover { background:#f2e5d3; }
+.order-cart__suggestions img { width:2.4rem; height:2.4rem; object-fit:cover; border-radius:.45rem; }
+.order-cart__suggestions small { display:block; color:#466577; }
+.order-cart__suggestions svg { margin-left:auto; flex:none; }
+.order-cart__preview-list { margin:0; padding-left:1rem; text-align:left; }
+@media (max-width:360px) {
+  .order-cart__item-end { grid-column:2; grid-row:2; display:flex; align-items:center; justify-content:space-between; }
+  .order-cart__item { grid-template-columns:auto minmax(0,1fr); }
+}

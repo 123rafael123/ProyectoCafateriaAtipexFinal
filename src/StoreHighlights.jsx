@@ -1,4 +1,5 @@
-import { ArrowDownRight, ArrowRight, Coffee, Gift, IceCreamCone, Sandwich } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { ArrowDownRight, ArrowLeft, ArrowRight, Coffee, Gift, IceCreamCone, Play, Sandwich } from 'lucide-react';
 import { sitePath } from './lib/sitePaths.js';
 import { cartLimit, money } from './lib/format';
 import './store-highlights.css';
@@ -67,13 +68,67 @@ export function StorePromotions({ promotions, onExplore }) {
   </section>;
 }
 
+
+const films = [
+  { name: 'En la barra', video: '/assets/kiosco-cafe.mp4', poster: '/assets/kiosco-cafe.jpg' },
+  { name: 'De la carta', video: '/assets/kiosco-productos.mp4', poster: '/assets/productos/caprese.jpg' },
+];
+
+function StoreFilms() {
+  const [selected, setSelected] = useState(0);
+  const film = films[selected];
+  return <section className="atipax-film" aria-labelledby="atipax-film-title">
+    <div className="atipax-film-copy">
+      <h2 id="atipax-film-title">De la barra a tu mesa</h2>
+      <p>Elige tu grano, cambia la leche o añade un shot extra.</p>
+      <div className="atipax-film-actions" aria-label="Videos de Atipax">
+        {films.map(({ name }, index) => <button key={name} type="button" aria-pressed={index === selected}
+          onClick={() => setSelected(index)}><Play aria-hidden="true" />{name}</button>)}
+      </div>
+      <a href="#menu">Personaliza tu café <ArrowRight aria-hidden="true" /></a>
+    </div>
+    <video key={film.video} controls muted playsInline preload="none"
+      poster={sitePath(film.poster)} src={sitePath(film.video)} aria-label={film.name} />
+  </section>;
+}
+
+function FavoritesCarousel({ products, renderProduct }) {
+  const track = useRef(null);
+  const [position, setPosition] = useState({ first: true, last: false });
+  const update = () => {
+    const { scrollLeft, scrollWidth, clientWidth } = track.current;
+    setPosition({ first: scrollLeft < 2, last: scrollLeft + clientWidth >= scrollWidth - 2 });
+  };
+  useEffect(() => {
+    const observer = new ResizeObserver(update);
+    observer.observe(track.current);
+    return () => observer.disconnect();
+  }, [products.length]);
+  const move = (direction) => {
+    const tile = track.current.firstElementChild;
+    const gap = Number.parseFloat(getComputedStyle(track.current).columnGap) || 0;
+    track.current.scrollBy({ left: direction * (tile.offsetWidth + gap) });
+  };
+  return <section id="favoritos" className="content-section atipax-favorites" aria-labelledby="favorites-title">
+    <header className="atipax-section-heading">
+      <h2 id="favorites-title">Favoritos de la casa</h2>
+      {products.length > 1 && <div className="atipax-carousel-controls">
+        <button type="button" aria-label="Favorito anterior" aria-controls="favorites-track" disabled={position.first} onClick={() => move(-1)}><ArrowLeft /></button>
+        <button type="button" aria-label="Siguiente favorito" aria-controls="favorites-track" disabled={position.last} onClick={() => move(1)}><ArrowRight /></button>
+      </div>}
+    </header>
+    <div ref={track} id="favorites-track" className="atipax-carousel" onScroll={update}>
+      {products.map(renderProduct)}
+    </div>
+  </section>;
+}
+
 export function StoreHighlights({ products, renderProduct, startCombo, inCart }) {
   const byName = new Map(products.map((product) => [product.nombre, product]));
   const featured = favorites.map((name) => byName.get(name)).filter(Boolean);
+  const carousel = [...featured, ...products.filter((product) => !featured.includes(product))].slice(0, 4);
   return <>
-    {featured.length > 0 && <section id="favoritos" className="content-section atipax-favorites">
-      <h2>Favoritos de la casa</h2><div className="product-grid">{featured.map(renderProduct)}</div>
-    </section>}
+    {carousel.length > 0 && <FavoritesCarousel products={carousel} renderProduct={renderProduct} />}
     <section id="combos" className="content-section atipax-combos">
       <h2>Combos de la casa</h2>
       <div className="atipax-combo-grid">{pairings.map(({ title, items, image }) => {
@@ -91,10 +146,6 @@ export function StoreHighlights({ products, renderProduct, startCombo, inCart })
         </article>;
       })}</div>
     </section>
-    <section className="atipax-strip">
-      <img src={sitePath('/assets/carta-barra.jpg')} alt="Barista sirviendo leche en una taza de café" loading="lazy" />
-      <div><h2>De nuestra barra a tu mesa</h2><p>Elige tu grano, cambia la leche o añade un shot extra.</p>
-        <a href="#menu" className="secondary-button">Personaliza tu café</a></div>
-    </section>
+    <StoreFilms />
   </>;
 }

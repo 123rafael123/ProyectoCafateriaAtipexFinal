@@ -1,6 +1,6 @@
 import { sitePath } from './lib/sitePaths.js';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Check, Coffee, Minus, Plus, ShoppingBag, Trash2, X } from 'lucide-react';
+import { ArrowRight, Armchair, Check, Coffee, Minus, Plus, ShoppingBag, Trash2, X } from 'lucide-react';
 import { cartLimit, cartTotal, money, normalizeCart } from './lib/format.js';
 import { supabase, unwrap } from './lib/supabase.js';
 import './order-cart.css';
@@ -12,7 +12,7 @@ const modes = [
   .map((mode) => mode.trim()).includes(id));
 const emptyDetails = { nombre: '', telefono: '', tipo_entrega: modes[0]?.[0] || '', notas: '', mesa: '' };
 
-export function OrderCart({ open, items, ready, onClose, onBrowse, onChangeQuantity, onEdit, onOrderPlaced }) {
+export function OrderCart({ open, items, ready, demo = false, suggestions = [], onSuggest, onClose, onBrowse, onChangeQuantity, onEdit, onOrderPlaced }) {
   const dialogRef = useRef(null);
   const headingRef = useRef(null);
   const bodyRef = useRef(null);
@@ -24,7 +24,7 @@ export function OrderCart({ open, items, ready, onClose, onBrowse, onChangeQuant
   const [error, setError] = useState('');
   const count = items.reduce((sum, item) => sum + item.cantidad, 0);
   const total = cartTotal(items);
-  const heading = step === 'done' ? 'Pedido recibido' : step === 'details' ? 'Datos del pedido' : 'Mi pedido';
+  const heading = step === 'done' ? 'Pedido recibido' : step === 'preview' ? 'Vista previa del pedido' : step === 'details' ? 'Datos del pedido' : 'Mi pedido';
 
   useLayoutEffect(() => {
     const dialog = dialogRef.current;
@@ -120,10 +120,17 @@ export function OrderCart({ open, items, ready, onClose, onBrowse, onChangeQuant
 
       <div className="order-cart__body" ref={bodyRef}>
         {step === 'cart' && (items.length ? (
-          <ul className="order-cart__items">
+          <><ul className="order-cart__items">
             {items.map((item) => <CartItem key={item.lineId || item.id} item={item} change={onChangeQuantity} onEdit={onEdit}
               atLimit={items.filter((line) => line.id === item.id).reduce((sum, line) => sum + line.cantidad, 0) >= cartLimit(item)} />)}
           </ul>
+          {suggestions.length > 0 && <section className="order-cart__suggestions" aria-label="Para acompañar">
+            <h3>Para acompañar</h3>
+            <div>{suggestions.map((product) => <button type="button" key={product.id} onClick={() => onSuggest(product)}>
+              {product.imagen_url && <img src={product.imagen_url} alt="" loading="lazy" />}
+              <span>{product.nombre}<small>{money(product.precio)}</small></span><Plus aria-hidden="true" />
+            </button>)}</div>
+          </section>}</>
         ) : (
           <div className="order-cart__empty">
             <span><Coffee aria-hidden="true" /></span>
@@ -133,12 +140,23 @@ export function OrderCart({ open, items, ready, onClose, onBrowse, onChangeQuant
           </div>
         ))}
 
+        {step === 'preview' && <div className="order-cart__receipt">
+          <span><ShoppingBag aria-hidden="true" /></span>
+          <p>Esta es la vista previa de tu pedido en la demo.</p>
+          <ul className="order-cart__preview-list">
+            {items.map((item) => <li key={item.lineId || item.id}>{item.cantidad} × {item.nombre}</li>)}
+          </ul>
+        </div>}
+
         {step === 'details' && <form id="order-cart-form" className="order-cart__form" onSubmit={submit}>
           <fieldset disabled={sending}>
             <legend>¿Dónde vas a disfrutar tu pedido?</legend>
             <div className="order-cart__delivery">
-              {modes.map(([id, label]) => <label key={id}><input type="radio" name="tipo_entrega" value={id}
-                checked={details.tipo_entrega === id} onChange={edit} /> {label}</label>)}
+              {modes.map(([id, label]) => {
+                const Icon = id === 'mesa' ? Armchair : ShoppingBag;
+                return <label key={id}><input type="radio" name="tipo_entrega" value={id}
+                  checked={details.tipo_entrega === id} onChange={edit} /><Icon aria-hidden="true" /> {label}</label>;
+              })}
             </div>
             <label>Nombre<input name="nombre" value={details.nombre} onChange={edit}
               autoComplete="name" required minLength={2} maxLength={100} /></label>
@@ -171,9 +189,10 @@ export function OrderCart({ open, items, ready, onClose, onBrowse, onChangeQuant
         </div>}
         {step === 'cart' && <>
           {!modes.length && <p role="status">Por ahora el local no está recibiendo pedidos en la web.</p>}
-          <button className="order-cart__primary" type="button" disabled={!ready || !modes.length} onClick={() => setStep('details')}>Continuar pedido</button>
+          <button className="order-cart__primary" type="button" disabled={!ready || !modes.length} onClick={() => setStep(demo ? 'preview' : 'details')}>{demo ? 'Ver resumen' : 'Continuar pedido'} <ArrowRight aria-hidden="true" /></button>
           <button className="order-cart__secondary" type="button" onClick={browse}>Seguir explorando</button>
         </>}
+        {step === 'preview' && <button className="order-cart__secondary" type="button" onClick={() => setStep('cart')}>Volver al carrito</button>}
         {step === 'details' && <>
           <button className="order-cart__primary" type="submit" form="order-cart-form" disabled={sending || !ready}>
             {sending ? 'Enviando…' : 'Confirmar pedido'}
@@ -198,7 +217,7 @@ function CartItem({ item, change, atLimit, onEdit }) {
     <div className="order-cart__item-info">
       <h3>{item.nombre}</h3>
       <p>{money(item.precio)} c/u</p>
-      {item.extras?.length > 0 && <p>{item.extras.map((extra) => extra.nombre).join(' · ')}</p>}
+      {item.extras?.length > 0 && <ul className="order-cart__extras">{item.extras.map((extra) => <li key={extra.id}>{extra.nombre}</li>)}</ul>}
       {item.extras_web?.length > 0 && <button className="table-action" type="button" onClick={() => onEdit(item)}>Editar opciones</button>}
       <div className="order-cart__quantity" role="group" aria-label={`Cantidad de ${item.nombre}`}>
         <button type="button" aria-label={`Quitar uno de ${item.nombre}`} onClick={() => change(item, -1)}>

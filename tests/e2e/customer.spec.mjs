@@ -188,3 +188,22 @@ test('la portada carga su foto y filtra la carta desde el acceso de postres en m
   await expect(menu.getByRole('heading', { name: 'Espresso', exact: true })).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 });
+
+test('la tienda móvil desliza favoritos, cambia de video y muestra sugerencias en el carrito', async ({page}) => {
+  await page.setViewportSize({ width:390,height:844 });
+  await page.goto('/');
+  const favorites = page.getByRole('region', { name:'Favoritos de la casa' });
+  await favorites.getByRole('button', { name:'Siguiente favorito' }).click();
+  await expect.poll(() => favorites.locator('#favorites-track').evaluate((track) => track.scrollLeft)).toBeGreaterThan(0);
+  const videos = page.getByRole('region', { name:'De la barra a tu mesa' });
+  await videos.getByRole('button',{name:'De la carta'}).click();
+  await expect(videos.locator('video')).toHaveAttribute('src', /kiosco-productos\.mp4/);
+  const item = page.locator('#menu .product-card').filter({has:page.getByRole('heading',{name:'Brownie',exact:true})});
+  await item.getByRole('button',{name:'Agregar',exact:true}).click();
+  await page.getByRole('button',{name:'Abrir pedido con 1 productos'}).click();
+  const cart = page.getByRole('dialog',{name:'Mi pedido'});
+  await cart.getByRole('region',{name:'Para acompañar'}).getByRole('button',{name:/Espresso/}).click();
+  await expect(cart.locator('.order-cart__total')).toContainText('Bs 22.00');
+  await cart.getByRole('button',{name:'Continuar pedido'}).click();
+  await expect(page.getByRole('dialog',{name:'Datos del pedido'}).getByText('Para recoger')).toBeVisible();
+});
