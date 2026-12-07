@@ -207,3 +207,26 @@ test('la tienda móvil desliza favoritos, cambia de video y muestra sugerencias 
   await cart.getByRole('button',{name:'Continuar pedido'}).click();
   await expect(page.getByRole('dialog',{name:'Datos del pedido'}).getByText('Para recoger')).toBeVisible();
 });
+
+test('la portada muestra fotos del combo y agrega ambos productos juntos', async ({ page }) => {
+  await page.route('**/rest/v1/productos?*', (route) => answer(route, [
+    ...products,
+    { id: 'cap', nombre: 'Capuchino', precio: 16, stock: 10, categoria_id: 'cafes' },
+  ]));
+  await page.route('**/rest/v1/promociones_web?*', (route) => answer(route, [
+    { id: 'promo', titulo: 'Pausa Atipax', codigo: 'DEMOCAFE10', descuento: 10 },
+  ]));
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  await page.getByRole('link', { name: 'Ver promos y combos' }).click();
+  const combo = page.getByRole('article', { name: 'Pausa dulce' });
+  await expect(combo.getByRole('img')).toHaveCount(2);
+  const promo = page.locator('.atipax-promo').filter({ hasText: 'Pausa Atipax' });
+  await expect(promo.locator('img')).toHaveAttribute('src', /atipax-capuchino/);
+  await expect(promo.getByText('10% de descuento')).toBeVisible();
+  await button(combo, 'Agregar combo').click();
+  const cart = page.getByRole('dialog');
+  await expect(cart.getByText('Capuchino', { exact: true })).toBeVisible();
+  await expect(cart.getByText('Brownie', { exact: true })).toBeVisible();
+  await expect(cart.getByText('Bs 28.00', { exact: true }).first()).toBeVisible();
+});
