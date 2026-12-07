@@ -3,7 +3,7 @@ import { SaleReceipt } from './SaleReceipt';
 import { SalesReport } from './SalesReport';
 import { DeliveryDispatch, StaffMobile } from './StaffMobile';
 import { catalogPhoto } from './lib/catalogPhotos';
-import { StoreHero, StoreHighlights } from './StoreHighlights';
+import { StoreHero, StoreHighlights, StorePromotions } from './StoreHighlights';
 import { Pickup } from './Pickup';
 import { AdminCashSummary, OrderPayment } from './AdminCash';
 import { Kiosk } from './Kiosk';
@@ -195,8 +195,8 @@ function Storefront({ go }) {
       renderProduct={(product) => <ProductCard key={product.id} product={product} add={() => product.extras_web?.length ? setDetail(product) : add(product)} show={() => setDetail(product)} inCart={inCart(product.id)} />}
       startCombo={(title, entries) => { setCombo({ title, products: entries, selected: [] }); setDetail(entries[0]); }} />
     {notice && <Toast text={notice} close={() => setNotice('')} />}
-    <section id="promos" className="content-section atipax-promotions"><SectionTitle eyebrow="PARA DISFRUTAR HOY" title="Promociones de la casa" /><div className="promo-grid">{promos.length ? promos.map((promo) => <article className="promo-card" key={promo.id}><span>{promo.descuento ? `${promo.descuento}% DE DESCUENTO` : 'ESPECIAL'}</span><h3>{promo.titulo}</h3><p>{promo.descripcion}</p>{promo.codigo && <small>Código: <b>{promo.codigo}</b></small>}</article>) : <article className="promo-card"><span>HECHO AL MOMENTO</span><h3>Tu pausa favorita</h3><p>Pregunta por la selección especial de hoy.</p></article>}</div></section>
-    <section id="menu" className="content-section menu-section"><SectionTitle eyebrow="DE NUESTRA BARRA A TU MESA" title="Elige tu favorito" /><div className="menu-tools"><label className="search-box"><Search /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar café, postre…" /></label><div className="chips">{categories.map((name) => <button className={category === name ? 'active' : ''} onClick={() => setCategory(name)} key={name}>{name}</button>)}</div></div>{loading ? <SkeletonGrid /> : filtered.length ? <div className="product-grid">{filtered.map((product) => <ProductCard product={product} add={() => product.extras_web?.length ? setDetail(product) : add(product)} show={() => setDetail(product)} inCart={inCart(product.id)} key={product.id} />)}</div> : <Empty icon={Coffee} text="No encontramos productos con ese filtro." />}</section>
+    <StorePromotions promotions={promos} onExplore={() => { setCategory('Todos'); setQuery(''); }} />
+    <section id="menu" className="content-section menu-section"><SectionTitle eyebrow="DE NUESTRA BARRA A TU MESA" title="Elige tu favorito" /><div className="menu-tools"><label className="search-box"><Search /><input value={query} onChange={(event) => setQuery(event.target.value)} aria-label="Buscar en la carta" placeholder="Buscar café, postre…" /></label><div className="chips">{categories.map((name) => <button className={category === name ? 'active' : ''} aria-pressed={category === name} onClick={() => setCategory(name)} key={name}>{name}</button>)}</div></div>{loading ? <SkeletonGrid /> : filtered.length ? <div className="product-grid">{filtered.map((product) => <ProductCard product={product} add={() => product.extras_web?.length ? setDetail(product) : add(product)} show={() => setDetail(product)} inCart={inCart(product.id)} key={product.id} />)}</div> : <Empty icon={Coffee} text="No encontramos productos con ese filtro." />}</section>
     <section id="nosotros" className="story-section"><img src={sitePath('/assets/ambiente.jpg')} alt="Ambiente interior de Atipax Cafetería" /><div><span className="eyebrow">NUESTRA CASA</span><h2>Los mejores momentos no tienen prisa.</h2><p>En Atipax creemos que un buen café cambia el ritmo del día. Ven por tu favorito, quédate por el momento.</p><div className="facts"><span>{STORE.hours}</span><span>{STORE.address}</span></div></div></section>
     <section id="ubicacion" className="content-section location"><div><SectionTitle eyebrow="TE ESPERAMOS" title="Encuéntranos" /><p>{STORE.address}{STORE.hours && ` · ${STORE.hours}`}</p>{STORE.phone && <a className="secondary-button" href={`https://wa.me/${STORE.phone}`} target="_blank" rel="noreferrer">Escribir por WhatsApp</a>}</div><div className="map-card"><MapPin /><b>{STORE.name}</b><span>{STORE.address}</span></div></section>
     <section className="content-section reviews"><SectionTitle eyebrow="VOCES DE NUESTRA COMUNIDAD" title="Lo que dicen nuestros clientes" /><div className="review-grid">{reviews.map((review) => <article key={review.id}><div className="stars">{'★'.repeat(review.puntuacion)}</div><p>“{review.comentario}”</p><b>{review.nombre_publico}</b></article>)}<ReviewForm notify={setNotice} /></div></section>
@@ -229,7 +229,7 @@ function ProductCard({ product, add, show, inCart }) {
     </button>
     <div className="product-body">
       <h3>{product.nombre}</h3>
-      <p>{product.descripcion || 'Preparado con cariño en nuestra cafetería.'}</p>
+      {product.descripcion && <p>{product.descripcion}</p>}
       <div><b>{money(product.precio)}</b><button disabled={atLimit} onClick={() => add(product)}>
         {soldOut ? 'Agotado' : atLimit ? 'Límite alcanzado' : <><Plus /> Agregar</>}
       </button></div>

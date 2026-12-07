@@ -35,6 +35,38 @@ export function StoreHero({ onCategory }) {
   </>;
 }
 
+const promotionPhotos = {
+  DEMOCAFE10: '/assets/atipax-capuchino.jpg',
+  DEMOBATIDO15: '/assets/productos/batido-frutilla.jpg',
+};
+
+export function StorePromotions({ promotions, onExplore }) {
+  return <section id="promos" className="content-section atipax-promotions" aria-labelledby="store-promotions-title">
+    <header className="atipax-section-heading">
+      <h2 id="store-promotions-title">Promociones de la casa</h2>
+      <a href="#menu" onClick={onExplore}>Explorar la carta <ArrowRight aria-hidden="true" /></a>
+    </header>
+    {promotions.length ? <div className="atipax-promo-grid">
+      {promotions.map((promo) => {
+        const image = promotionPhotos[promo.codigo] || '/assets/atipax-brownie.jpg';
+        return <article className="atipax-promo" key={promo.id}>
+          <img src={sitePath(image)} alt="" loading="lazy" decoding="async" />
+          <div className="atipax-promo-copy">
+            {Number(promo.descuento) > 0 && <span className="atipax-promo-rate">{promo.descuento}% de descuento</span>}
+            <h3>{promo.titulo}</h3>
+            {promo.descripcion && <p>{promo.descripcion}</p>}
+            {promo.codigo && <div className="atipax-promo-code"><span>Código</span><strong>{promo.codigo}</strong></div>}
+          </div>
+        </article>;
+      })}
+    </div> : <div className="atipax-promo-empty">
+      <Gift aria-hidden="true" />
+      <p>De momento no hay promociones activas.</p>
+      <a href="#combos">Ver combos <ArrowRight aria-hidden="true" /></a>
+    </div>}
+  </section>;
+}
+
 export function StoreHighlights({ products, renderProduct, startCombo, inCart }) {
   const byName = new Map(products.map((product) => [product.nombre, product]));
   const featured = favorites.map((name) => byName.get(name)).filter(Boolean);

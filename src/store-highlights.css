@@ -23,8 +23,6 @@
 .atipax-shortcuts a:hover { background:#f3e4cf; }
 .atipax-shortcuts a svg:last-child { margin-left:auto; }
 .atipax-favorites { padding-top:2.5rem; }
-.atipax-promotions .promo-card { border:1px solid #dec5a3; background:#f1dfc4; color:#173548; }
-.atipax-promotions .promo-card :is(p,small), .atipax-promotions .promo-card > span { color:#365363; }
 @media(max-width:735px) {
   .atipax-hero { grid-template-columns:1fr; gap:1.3rem; min-height:auto; padding:1.6rem 1.05rem 1.9rem; }
   .atipax-hero h1 { font-size:clamp(2.8rem,11vw,4.3rem); }
@@ -50,3 +48,39 @@
 .product-option-tiles small { color:#285a68; }
 .atipax-combo-step { color:#17667d; font-weight:700; margin-bottom:.5rem; }
 @media(max-width:600px) { .atipax-strip { grid-template-columns:1fr; } .atipax-strip img { height:210px; } }
+
+
+.atipax-section-heading { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:.65rem 1rem; margin-bottom:1.4rem; }
+.atipax-section-heading h2 { margin:0; color:#173548; font:600 clamp(1.9rem,4vw,3rem)/1.12 'Playfair Display',Georgia,serif; }
+.atipax-section-heading a,.atipax-promo-empty a { display:inline-flex; gap:.45rem; align-items:center; min-height:44px; color:#185770; font-weight:750; }
+.atipax-section-heading a:hover,.atipax-promo-empty a:hover { text-decoration:underline; }
+.atipax-promo-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,21rem),1fr)); gap:1rem; }
+.atipax-promo { display:grid; grid-template-columns:minmax(0,.8fr) minmax(0,1fr); overflow:hidden; border-radius:1.25rem; background:#f1dfc4; color:#173548; border:1px solid #e1c8a6; }
+.atipax-promo img { display:block; width:100%; height:100%; min-height:15rem; object-fit:cover; }
+.atipax-promo-copy { display:flex; flex-direction:column; align-items:flex-start; padding:clamp(1rem,3vw,2.5rem); }
+.atipax-promo-rate { padding:.28rem .65rem; border-radius:20px; background:#173548; color:#fffaf1; font-size:.8rem; font-weight:750; }
+.atipax-promo h3 { margin:.65rem 0 .5rem; font:600 clamp(1.45rem,3vw,2.4rem)/1.1 'Playfair Display',Georgia,serif; }
+.atipax-promo p { color:#365363; line-height:1.5; }
+.atipax-promo-code { display:grid; gap:.15rem; margin-top:auto; padding:.46rem .66rem; border:1px dashed #8e7759; border-radius:.45rem; max-width:100%; overflow-wrap:anywhere; }
+.atipax-promo-code span { color:#4b5c63; font-size:.75rem; }
+.atipax-promo-empty { display:flex; flex-wrap:wrap; align-items:center; gap:.75rem; padding:.8rem 1rem; border:1px solid #e4d8c8; border-radius:.8rem; background:#fffdfa; }
+.atipax-promo-empty p { margin:0; }
+.atipax-promo-empty a { margin-left:auto; }
+.site-shell .menu-section { background:#edf2f3; }
+.site-shell .menu-tools .search-box:focus-within { outline:2px solid #1d6986; outline-offset:2px; }
+.site-shell .product-card { min-width:0; display:flex; flex-direction:column; border-color:#dddfe0; border-radius:1rem; }
+.site-shell .product-image-link { flex:none; height:auto; aspect-ratio:4/3; }
+.site-shell .product-body { display:flex; flex-direction:column; flex:1; gap:.35rem; padding:.9rem 1rem 1rem; }
+.site-shell .product-body h3,.site-shell .product-body p { margin:0; overflow-wrap:anywhere; }
+.site-shell .product-body p { color:#4b626e; min-height:auto; }
+.site-shell .product-body > div { flex-wrap:wrap; gap:.45rem; padding-top:.45rem; margin-top:auto; }
+.site-shell .product-body button { min-height:44px; }
+@media (max-width:640px) {
+  .site-shell :is(.menu-section,.atipax-favorites) .product-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:.65rem; }
+  .site-shell .product-body { padding:.65rem; }
+  .site-shell .product-body h3 { font-size:1.05rem; }
+  .site-shell .product-body > div { align-items:stretch; flex-direction:column; }
+  .site-shell .product-body button { justify-content:center; }
+  .atipax-promo img { min-height:12rem; }
+  .atipax-promo-copy { padding:.8rem; }
+}
