@@ -113,7 +113,7 @@
               ExecStartPre=-/usr/bin/docker rm -f atipax-demo-tunnel
               ExecStart=/usr/bin/docker run --rm --network host --name atipax-demo-tunnel --cap-drop ALL cloudflare/cloudflared:latest tunnel --no-autoupdate --protocol http2 --url http://127.0.0.1:8080
               ExecStop=/usr/bin/docker stop atipax-demo-tunnel
-              Restart=on-failure
+              Restart=always
               RestartSec=10
               StandardOutput=journal+console
               StandardError=journal+console
@@ -126,3 +126,31 @@
             enabled: true
             daemon_reload: "{{ demo_tunnel_unit.changed }}"
             state: "{{ 'restarted' if demo_tunnel_unit.changed else 'started' }}"
+        - name: Publicar la URL del túnel en la consola de OCI
+          ansible.builtin.copy:
+            dest: /etc/systemd/system/atipax-tunnel-status.service
+            mode: '0644'
+            content: |
+              [Unit]
+              After=atipax-demo-tunnel.service
+              [Service]
+              Type=oneshot
+              ExecStart=:/bin/sh -c 'url=$(/usr/bin/docker logs atipax-demo-tunnel 2>&1 | grep -Eo "https://[a-z0-9-]+[.]trycloudflare[.]com" | tail -1); if [ -n "$url" ]; then echo "ATIPAX_TUNNEL_URL $url"; fi'
+              StandardOutput=journal+console
+        - name: Repetir la URL mientras el túnel esté disponible
+          ansible.builtin.copy:
+            dest: /etc/systemd/system/atipax-tunnel-status.timer
+            mode: '0644'
+            content: |
+              [Timer]
+              OnActiveSec=5s
+              OnUnitActiveSec=20s
+              AccuracySec=1s
+              [Install]
+              WantedBy=timers.target
+        - name: Habilitar la publicación periódica de la URL
+          ansible.builtin.systemd:
+            name: atipax-tunnel-status.timer
+            enabled: true
+            daemon_reload: true
+            state: started

@@ -11,6 +11,7 @@ import oci
 
 
 TUNNEL_URL = re.compile(r"https://[a-z0-9-]+\.trycloudflare\.com\b")
+TUNNEL_MARKER = re.compile(r"ATIPAX_TUNNEL_URL (https://[a-z0-9-]+\.trycloudflare\.com)\b")
 
 
 def capture_console(compute, instance_id):
@@ -37,8 +38,7 @@ def capture_console(compute, instance_id):
         compute.delete_console_history(capture.id)
 
 
-def ready_url(console):
-    urls = dict.fromkeys(reversed(TUNNEL_URL.findall(console)))
+def ready_url(urls):
     for url in urls:
         try:
             with urlopen(f"{url}/healthz", timeout=10) as response:
@@ -58,13 +58,20 @@ def main():
         "region": os.environ["OCI_region"],
     }
     compute = oci.core.ComputeClient(config)
-    for _ in range(8):
-        url = ready_url(capture_console(compute, sys.argv[1]))
+    seen = {}
+    deadline = time.monotonic() + 420
+    while time.monotonic() < deadline:
+        console = capture_console(compute, sys.argv[1])
+        candidates = list(reversed(TUNNEL_MARKER.findall(console)))
+        candidates.extend(reversed(TUNNEL_URL.findall(console)))
+        seen.update(dict.fromkeys(candidates))
+        url = ready_url(list(dict.fromkeys([*candidates, *seen]))[:4])
         if url:
             print(url)
             return 0
         time.sleep(10)
-    print("La VM está activa, pero el túnel de Cloudflare no respondió.", file=sys.stderr)
+    detail = "se encontró la URL, pero /healthz no respondió" if seen else "la consola de OCI todavía no anunció una URL"
+    print(f"No se pudo verificar el túnel de Cloudflare: {detail}.", file=sys.stderr)
     return 1
 
 
