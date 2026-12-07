@@ -6,8 +6,8 @@ on:
     inputs:
       operation:
         type: choice
-        options: [deploy, plan_destroy, destroy]
-        default: deploy
+        options: [stop, deploy, plan_destroy, destroy]
+        default: stop
       confirmation:
         description: Escribe DESTRUIR ATIPAX para eliminar la infraestructura
         type: string
@@ -65,7 +65,7 @@ jobs:
             VITE_STORE_DELIVERY=${{ vars.VITE_STORE_DELIVERY }}
             VITE_STORE_HOURS=${{ vars.VITE_STORE_HOURS }}
   infrastructure:
-    if: always() && github.ref == 'refs/heads/main' && (needs.publish.result == 'success' || inputs.operation == 'plan_destroy' || (inputs.operation == 'destroy' && inputs.confirmation == 'DESTRUIR ATIPAX'))
+    if: always() && github.ref == 'refs/heads/main' && ((inputs.operation == 'deploy' && needs.publish.result == 'success') || inputs.operation == 'stop' || inputs.operation == 'plan_destroy' || (inputs.operation == 'destroy' && inputs.confirmation == 'DESTRUIR ATIPAX'))
     needs: [publish]
     runs-on: ubuntu-latest
     environment: production
@@ -116,7 +116,7 @@ jobs:
           printf '%s\n' "OCI_private_key_path=$OCI_private_key_path" "OCI_tenancy_ocid=$OCI_tenancy_ocid" "OCI_user_ocid=$OCI_user_ocid" "OCI_fingerprint=$OCI_fingerprint" "OCI_region=$OCI_region" >> "$GITHUB_ENV"
           terraform init -input=false -backend-config="bucket=$OCI_STATE_BUCKET" -backend-config="namespace=$OCI_STATE_NAMESPACE" -backend-config="key=atipax/production.tfstate"
       - run: terraform validate
-      - if: inputs.operation == '' || inputs.operation == 'deploy'
+      - if: inputs.operation == 'deploy'
         run: |
           if [[ -n "$TF_VAR_domain" ]]; then
             test -n "$TF_VAR_cloudflare_zone_id" && test -n "$CLOUDFLARE_API_TOKEN" || exit 1
@@ -131,7 +131,7 @@ jobs:
           curl --fail --silent --show-error --retry 30 --retry-all-errors --retry-delay 10 --max-time 15 "$url" -o /dev/null
       - name: Verify public Cloudflare tunnel
         if: >-
-          (inputs.operation == '' || inputs.operation == 'deploy') &&
+          inputs.operation == 'deploy' &&
           vars.ATIPAX_DEMO_TUNNEL == 'true' && vars.ATIPAX_DOMAIN == ''
         timeout-minutes: 10
         run: |
@@ -142,6 +142,35 @@ jobs:
           done
           printf 'Enlace público verificado %s\n' "$url"
           printf '### Atipax · enlace temporal\n\n- [Web](%s/)\n- [Equipo](%s/login)\n- [Kiosco](%s/kiosco)\n' "$url" "$url" "$url" >> "$GITHUB_STEP_SUMMARY"
+      - name: Stop Atipax VM
+        if: inputs.operation == 'stop'
+        timeout-minutes: 20
+        run: |
+          python3 -m venv "$RUNNER_TEMP/oci"
+          "$RUNNER_TEMP/oci/bin/pip" --quiet install oci==2.193.0
+          "$RUNNER_TEMP/oci/bin/python" - "$(terraform output -raw instance_id)" <<'PY'
+          import os
+          import sys
+          import oci
+
+          config = {
+              "tenancy": os.environ["OCI_tenancy_ocid"],
+              "user": os.environ["OCI_user_ocid"],
+              "fingerprint": os.environ["OCI_fingerprint"],
+              "key_file": os.environ["OCI_private_key_path"],
+              "region": os.environ["OCI_region"],
+          }
+          client = oci.core.ComputeClient(config)
+          instance_id = sys.argv[1]
+          state = client.get_instance(instance_id).data.lifecycle_state
+          if state == "RUNNING":
+              client.instance_action(instance_id, "SOFTSTOP")
+          elif state not in {"STOPPED", "STOPPING"}:
+              raise SystemExit("No se puede apagar la VM desde el estado " + state)
+          oci.wait_until(client, client.get_instance(instance_id), "lifecycle_state",
+                         "STOPPED", max_wait_seconds=960, max_interval_seconds=15)
+          print("Oracle confirmó que la VM de Atipax está apagada (STOPPED).")
+          PY
       - name: Preview destruction
         if: inputs.operation == 'plan_destroy' || inputs.operation == 'destroy'
         run: terraform plan -destroy -input=false -out=tfplan
