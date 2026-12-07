@@ -12,7 +12,7 @@ function demoFetch(input, init) {
   const request = new Request(input, init);
   const path = new URL(request.url).pathname;
   if ((request.method === 'GET' && path.startsWith('/rest/v1/')) ||
-      (request.method === 'POST' && path === '/rest/v1/rpc/web_disponibilidad_productos')) {
+      (request.method === 'POST' && ['/rest/v1/rpc/web_disponibilidad_productos', '/rest/v1/rpc/web_mesas_kiosco', '/rest/v1/rpc/web_cupon_kiosco'].includes(path))) {
     return fetch(request);
   }
   return Promise.resolve(new Response(JSON.stringify({

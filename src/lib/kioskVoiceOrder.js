@@ -39,20 +39,46 @@ function findExtras(phrase, product) {
 }
 
 export function kioskVoiceCommand(value) {
-  const words = normalize(value).replace(/^(?:si|no|por favor) /, '').replace(/ por favor$/, '');
-  if (/^(?:(?:quiero )?ver (?:mi |el )?pedido|ir a caja|terminar (?:mi |el )?pedido)$/.test(words)) return 'checkout';
+  const spoken = normalize(value).replace(/^por favor /, '').replace(/ por favor$/, '');
+  const words = spoken.replace(/^(?:si|no) /, '');
+  if (/^(?:quiero )?pag(?:ar|o) en efectivo$/.test(words)) return 'payment-cash';
+  if (/^(?:quiero )?pag(?:ar|o) con (?:qr|q r|cu erre|codigo(?: qr| cu erre)?)$/.test(words)) return 'payment-qr';
+  if (words === 'enviar pedido') return 'send';
+  if (spoken === 'si enviar') return 'send-yes';
+  if (/^(?:no enviar|cancelar envio)$/.test(spoken)) return 'send-no';
+  if (/^(?:leeme|leer) (?:mi |el )?pedido$/.test(words)) return 'read';
+  if (/^(?:quita|quitar) el ultimo(?: producto)?$/.test(words)) return 'remove';
+  if (/^(?:(?:quiero )?ver (?:mi |el )?pedido|ir a caja|terminar (?:mi |el )?pedido|aceptar|(?:aceptar|acepto|confirmar) (?:(?:mi|el) )?pedido)$/.test(words)) return 'checkout';
+  if (/^(?:dime (?:todos )?los productos|que (?:productos )?tienen|(?:dime|leer|mostrar) la carta)$/.test(words)) return 'menu';
   if (/^(?:listo|gracias|nada|nada mas|no gracias|no|sin extras|asi esta bien|dejar de escuchar|cancelar escucha)$/.test(words)) return 'stop';
   return null;
 }
 
+export function kioskVoiceTable(value) {
+  const match = normalize(value).match(/^mesa (\w+)$/);
+  if (!match) return null;
+  const number = /^(una|uno|un)$/.test(match[1]) ? 1 : /^\d+$/.test(match[1]) ? Number(match[1]) : numberWords.indexOf(match[1]);
+  return number >= 1 && number <= 999 ? number : null;
+}
+
 export function interpretVoiceOrder(value, products, previousProduct) {
-  const words = normalizeSpokenTerms(value);
+  const transcript = normalizeSpokenTerms(value);
+  const change = transcript.match(/^(?:(?:cambialo|cambia(?: lo| el(?: ultimo)?)?) por|mejor(?: quiero)?) (.+)$/);
+  if (change && !previousProduct) return { message: 'Todavía no hay un producto de voz para cambiar. Dime qué quieres pedir.' };
+  const words = change ? change[1] : transcript;
   if (!words) return { message: 'Di el nombre de un producto de la carta.' };
   if (/^no (?:quiero|me pongas|me agregues|deseo)\b/.test(words)) {
     return { message: 'De acuerdo. Dime qué te gustaría pedir.' };
   }
   if (/\b(perdon|mejor|cambia|corrige)\b/.test(words)) {
     return { message: 'Dime el producto final en una nueva frase, por ejemplo: un capuchino.' };
+  }
+
+  if (!change && previousProduct && /^(?:si )?(?:con|sin|ponle|agregale)\b/.test(words)) {
+    const choices = findExtras(words, previousProduct);
+    if (choices.message) return choices;
+    if (choices.extras.length) return { ...choices, product: previousProduct, updating: true };
+    return { message: 'No reconocí ese extra. Prueba con una de las opciones que te ofrecí.' };
   }
 
   const matches = products.flatMap((product) => {
@@ -63,7 +89,7 @@ export function interpretVoiceOrder(value, products, previousProduct) {
   }).filter(({ name }, _, all) => !all.some((other) => other.name !== name && contains(other.name, name)));
   if (matches.length > 1) return { message: 'Escuché varios productos. Agrega uno por vez.' };
   if (!matches.length) {
-    if (previousProduct) {
+    if (!change && previousProduct) {
       const choices = findExtras(words, previousProduct);
       if (choices.message) return choices;
       if (choices.extras.length) return { ...choices, product: previousProduct, updating: true };
@@ -87,7 +113,7 @@ export function interpretVoiceOrder(value, products, previousProduct) {
   const choices = findExtras(after, product);
   if (choices.message) return choices;
   if (/\bcon\b/.test(after) && !choices.extras.length) return { message: 'No entendí el extra. ¿Me repites el producto y el extra?' };
-  return { ...choices, product, quantity };
+  return { ...choices, product, quantity, ...(change ? { replacing: true } : {}) };
 }
 
 export function voiceExtraSuggestions(product, selected) {

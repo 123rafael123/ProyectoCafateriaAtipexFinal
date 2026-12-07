@@ -255,3 +255,21 @@
   background:#071c2ded; color:white;
 }
 .kiosk .kiosk-attract__control:focus-visible { outline-color:white; }
+.kiosk-review .kiosk-table-picker { display:block; min-width:0; margin:0; padding:.85rem; border:1px solid #b9dbea; }
+.kiosk-table-picker legend { display:flex; align-items:center; gap:.45rem; padding:0 .4rem; font-weight:800; }
+.kiosk-table-picker p { margin:0 0 .7rem; font-size:.85rem; }
+.kiosk-table-options { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%, 8rem),1fr)); gap:.5rem; }
+.kiosk-table-options button { display:grid; gap:.25rem; align-content:start; min-height:76px; padding:.6rem; text-align:left; color:#10354c; background:#fff; border:1px solid #a4c7dd; border-radius:.65rem; }
+.kiosk-table-options button[aria-pressed="true"] { background:#d9effb; border-color:#1677a7; box-shadow:inset 0 0 0 1px #1677a7; }
+.kiosk-table-options button:disabled { opacity:1; color:#394c59; background:#e9eff2; border-color:#d0dce2; }
+.kiosk-table-options button:focus-visible { outline:3px solid #1688c1; outline-offset:2px; }
+
+.kiosk-voice-container { width: min(100% - 2rem, 84rem); margin: 1rem auto 0; }
+.kiosk-promotions { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,14rem),1fr)); gap: .6rem; margin-block: .8rem; }
+.kiosk-promotions article { border: 1px solid #bdd6ee; border-radius: .9rem; background: #e5f3ff; color: #163c60; padding: .9rem; }
+.kiosk-promotions p { margin: .35rem 0; }
+.kiosk-promotions button, .kiosk-coupon button { border-radius: .6rem; padding: .55rem .75rem; color: #104069; background: #fff; border: 1px solid #9bbfdb; font-weight: 700; }
+.kiosk-coupon { display: flex; align-items: end; gap: .5rem; flex-wrap: wrap; }
+.kiosk-coupon label { flex: 1 1 10rem; }
+.kiosk-coupon input { width: 100%; border: 1px solid #9bbfdb; border-radius: .6rem; padding: .55rem; }
+.kiosk-coupon p { flex-basis: 100%; }

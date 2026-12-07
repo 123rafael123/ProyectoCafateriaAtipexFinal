@@ -1,0 +1,125 @@
+.chips.history-tabs button,
+.sales-presets button,
+.sales-pagination button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .5rem;
+}
+
+.history-tabs button svg,
+.sales-presets button svg,
+.sales-pagination button svg { width: 1rem; height: 1rem; flex: none; }
+
+.sales-report { display: grid; gap: 1rem; margin-top: 1rem; color: #15374e; }
+.sales-report h3, .sales-report p { margin: 0; }
+.sales-demo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .7rem;
+  padding: .8rem 1rem;
+  border: 1px solid #cbdce7;
+  border-radius: .9rem;
+  background: #f6fafc;
+}
+.sales-demo > div { flex: 1 1 14rem; }
+.sales-demo > svg { color: #0b648d; flex: none; }
+.sales-demo p { color: #4d6575; font-size: .9rem; }
+.sales-heading { display: flex; align-items: center; gap: .75rem; }
+.sales-heading > svg, .sales-metrics svg {
+  width: 2.5rem;
+  height: 2.5rem;
+  flex: none;
+  padding: .56rem;
+  border-radius: .8rem;
+  color: #0b648d;
+  background: #dfeff7;
+}
+.sales-heading p, .sales-report-section > p, .sales-empty p { color: #4d6575; font-size: .9rem; }
+.sales-period {
+  padding: clamp(.95rem, 2vw, 1.4rem);
+  border: 1px solid #d4e5ee;
+  border-radius: 1.1rem;
+  background: linear-gradient(115deg, #eaf5fb, #f8fbfd);
+}
+.sales-presets { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1rem; }
+.sales-presets button {
+  min-height: 2.65rem;
+  padding: .48rem .8rem;
+  border: 1px solid #bcd4e2;
+  border-radius: .7rem;
+  background: white;
+  color: #174b68;
+  font-weight: 650;
+}
+.sales-presets button:hover { border-color: #31769a; background: #f4fbff; }
+.sales-presets button[aria-pressed="true"] { border-color: #135878; background: #135878; color: white; }
+.sales-date-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: .75rem;
+  margin-top: .95rem;
+}
+.sales-date-form[hidden] { display: none; }
+.sales-date-form label { display: grid; gap: .28rem; flex: 1 1 9rem; max-width: 14rem; font-weight: 650; }
+.sales-date-form input { min-height: 2.65rem; min-width: 0; width: 100%; padding: .45rem .6rem; }
+.sales-date-form button { min-height: 2.65rem; }
+.sales-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: .65rem; }
+.sales-metrics article {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  padding: .9rem;
+  border: 1px solid #d8e7ef;
+  border-radius: .9rem;
+  background: #f7fbfd;
+}
+.sales-metrics article:first-child { background: #123d56; border-color: #123d56; color: #fff; }
+.sales-metrics article:first-child svg { background: #245773; color: #fff; }
+.sales-metrics span, .sales-metrics strong { display: block; }
+.sales-metrics span { font-size: .85rem; }
+.sales-metrics strong { font-size: clamp(1.35rem, 2vw, 1.8rem); font-variant-numeric: tabular-nums; }
+.sales-empty {
+  display: grid;
+  justify-items: center;
+  gap: .45rem;
+  padding: 1.75rem .85rem;
+  border: 1px dashed #bdd5e2;
+  border-radius: .95rem;
+  text-align: center;
+}
+.sales-empty svg { color: #327a9b; }
+.sales-report-section { display: grid; gap: .65rem; min-width: 0; }
+.sales-report-section td, .sales-report-section th { white-space: normal; }
+.sales-report-section tbody th { text-transform: none; }
+.sales-sale { border: 1px solid #d8e7ef; border-radius: .8rem; }
+.sales-sale summary {
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+  padding: .72rem .85rem;
+  border-radius: .8rem;
+  background: #f6fafc;
+  cursor: pointer;
+  list-style: none;
+}
+.sales-sale summary::-webkit-details-marker { display: none; }
+.sales-sale summary:hover { background: #eaf5fb; }
+.sales-sale summary > span:first-child { flex: 1; }
+.sales-sale summary small { display: block; color: #4d6575; }
+.sales-sale summary svg { width: 1rem; height: 1rem; flex: none; }
+.sales-sale[open] summary svg { transform: rotate(180deg); }
+.sales-detail-label { padding: .25rem .55rem; border-radius: .5rem; background: #dfeff7; font-size: .85rem; }
+.sales-sale-body { padding: .85rem; }
+.sales-sale-body ul { display: grid; gap: .45rem; margin: 0 0 .85rem; padding: 0; list-style: none; }
+.sales-sale-body li { display: flex; justify-content: space-between; gap: .65rem; }
+.sales-sale-body p + div { margin-top: .65rem; }
+.sales-pagination { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem; }
+.sales-sale summary:focus-visible,
+.sales-presets button:focus-visible { outline: 2px solid #0b648d; outline-offset: 2px; }
+@media (max-width: 550px) {
+  .sales-detail-label { display: none; }
+  .sales-date-form label { max-width: none; }
+}

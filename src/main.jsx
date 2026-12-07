@@ -1,9 +1,11 @@
 import { assetPath, currentRoute, publicDemo, sitePath } from './lib/sitePaths.js';
 import { SaleReceipt } from './SaleReceipt';
+import { SalesReport } from './SalesReport';
 import { DeliveryDispatch, StaffMobile } from './StaffMobile';
 import { catalogPhoto } from './lib/catalogPhotos';
 import { StoreHero, StoreHighlights } from './StoreHighlights';
-import { KioskPayment, Pickup } from './Pickup';
+import { Pickup } from './Pickup';
+import { AdminCashSummary, OrderPayment } from './AdminCash';
 import { Kiosk } from './Kiosk';
 import { PointOfSale } from './PointOfSale';
 import { ProductDetails } from './ProductDetails';
@@ -11,8 +13,10 @@ import { loadAvailability } from './lib/sales';
 import { CashShifts, Ingredients } from './Operaciones';
 import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { BarChart3, Bell, Check, ChevronRight, Coffee, History, LogIn, LogOut, MapPin, MessageCircle, Monitor, Package, Plus, RefreshCw, Search, ShieldCheck, ShoppingBag, Star, Trash2, Users, X } from 'lucide-react';
+import { BarChart3, Bell, ChefHat, Check, ChevronRight, Coffee, History, LogIn, LogOut, MapPin, MessageCircle, Monitor, Package, Plus, RefreshCw, Search, ShieldCheck, ShoppingBag, Star, Trash2, Users, X } from 'lucide-react';
 import { OrderCart } from './OrderCart.jsx';
+import { KitchenQueue } from './KitchenQueue';
+import { useOrderAlerts } from './lib/orderAlerts';
 import { TablePlan } from './TablePlan.jsx';
 import { AuditPanel } from './AuditPanel.jsx';
 import { OrderTracking } from './OrderTracking.jsx';
@@ -186,12 +190,12 @@ function Storefront({ go }) {
     closeDetail();
   };
   return <div className="site-shell">{publicDemo && <p role="note" className="status-card">Demostración de Atipax · Los pedidos y pagos reales están deshabilitados. <a href={sitePath('/kiosco/')}>Abrir kiosco</a></p>}<header className="site-header"><Brand onClick={() => go('/')} /><nav aria-label="Navegación principal"><a href="#menu">Menú</a><a href="#promos">Promociones</a><a href="#nosotros">Nosotros</a><a href="#ubicacion">Ubicación</a></nav><div className="header-actions"><button className="ghost-button" onClick={() => go('/login')}><LogIn /> Equipo</button><button className="cart-button" aria-haspopup="dialog" onClick={() => setCartOpen(true)} aria-label={`Abrir pedido con ${quantity} productos`}><ShoppingBag aria-hidden="true" /><span>{quantity}</span></button></div></header><main>
-    <StoreHero />
+    <StoreHero onCategory={(name) => { setCategory(categories.includes(name) ? name : 'Todos'); setQuery(''); }} />
     <StoreHighlights products={products} inCart={inCart}
       renderProduct={(product) => <ProductCard key={product.id} product={product} add={() => product.extras_web?.length ? setDetail(product) : add(product)} show={() => setDetail(product)} inCart={inCart(product.id)} />}
       startCombo={(title, entries) => { setCombo({ title, products: entries, selected: [] }); setDetail(entries[0]); }} />
     {notice && <Toast text={notice} close={() => setNotice('')} />}
-    <section id="promos" className="content-section"><SectionTitle eyebrow="PARA DISFRUTAR HOY" title="Promociones de la casa" /><div className="promo-grid">{promos.length ? promos.map((promo) => <article className="promo-card" key={promo.id}><span>{promo.descuento ? `${promo.descuento}% DE DESCUENTO` : 'ESPECIAL'}</span><h3>{promo.titulo}</h3><p>{promo.descripcion}</p>{promo.codigo && <small>Código: <b>{promo.codigo}</b></small>}</article>) : <article className="promo-card"><span>HECHO AL MOMENTO</span><h3>Tu pausa favorita</h3><p>Pregunta por la selección especial de hoy.</p></article>}</div></section>
+    <section id="promos" className="content-section atipax-promotions"><SectionTitle eyebrow="PARA DISFRUTAR HOY" title="Promociones de la casa" /><div className="promo-grid">{promos.length ? promos.map((promo) => <article className="promo-card" key={promo.id}><span>{promo.descuento ? `${promo.descuento}% DE DESCUENTO` : 'ESPECIAL'}</span><h3>{promo.titulo}</h3><p>{promo.descripcion}</p>{promo.codigo && <small>Código: <b>{promo.codigo}</b></small>}</article>) : <article className="promo-card"><span>HECHO AL MOMENTO</span><h3>Tu pausa favorita</h3><p>Pregunta por la selección especial de hoy.</p></article>}</div></section>
     <section id="menu" className="content-section menu-section"><SectionTitle eyebrow="DE NUESTRA BARRA A TU MESA" title="Elige tu favorito" /><div className="menu-tools"><label className="search-box"><Search /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar café, postre…" /></label><div className="chips">{categories.map((name) => <button className={category === name ? 'active' : ''} onClick={() => setCategory(name)} key={name}>{name}</button>)}</div></div>{loading ? <SkeletonGrid /> : filtered.length ? <div className="product-grid">{filtered.map((product) => <ProductCard product={product} add={() => product.extras_web?.length ? setDetail(product) : add(product)} show={() => setDetail(product)} inCart={inCart(product.id)} key={product.id} />)}</div> : <Empty icon={Coffee} text="No encontramos productos con ese filtro." />}</section>
     <section id="nosotros" className="story-section"><img src={sitePath('/assets/ambiente.jpg')} alt="Ambiente interior de Atipax Cafetería" /><div><span className="eyebrow">NUESTRA CASA</span><h2>Los mejores momentos no tienen prisa.</h2><p>En Atipax creemos que un buen café cambia el ritmo del día. Ven por tu favorito, quédate por el momento.</p><div className="facts"><span>{STORE.hours}</span><span>{STORE.address}</span></div></div></section>
     <section id="ubicacion" className="content-section location"><div><SectionTitle eyebrow="TE ESPERAMOS" title="Encuéntranos" /><p>{STORE.address}{STORE.hours && ` · ${STORE.hours}`}</p>{STORE.phone && <a className="secondary-button" href={`https://wa.me/${STORE.phone}`} target="_blank" rel="noreferrer">Escribir por WhatsApp</a>}</div><div className="map-card"><MapPin /><b>{STORE.name}</b><span>{STORE.address}</span></div></section>
@@ -293,13 +297,19 @@ function ActivateAccount({ go, session }) {
   </form></div>;
 }
 
+const awaitingCash = ({ estado, pagado_en }) => estado === 'recibido' && !pagado_en;
+
 function PrivateArea({ path, go, session, profile }) {
-  const [products, setProducts] = useState([]), [orders, setOrders] = useState([]), [sales, setSales] = useState([]), [staff, setStaff] = useState([]), [audit, setAudit] = useState([]), [loading, setLoading] = useState(false), [error, setError] = useState(''), [notice, setNotice] = useState('');
+  const [historyRefresh, setHistoryRefresh] = useState(0);
+  const [products, setProducts] = useState([]), [orders, setOrders] = useState([]), [sales, setSales] = useState([]), [staff, setStaff] = useState([]), [loading, setLoading] = useState(false), [error, setError] = useState(''), [notice, setNotice] = useState('');
   const admin = profile?.rol === 'admin', tab = path.split('/')[2] || 'resumen';
-  const navigation = admin ? [['resumen','Resumen',BarChart3],['pedidos','Pedidos',Bell],['mesas','Mesas',MapPin],['venta','Nueva venta',ShoppingBag],['caja','Turnos de caja',History],['inventario','Inventario',Package],['ingredientes','Ingredientes',Coffee],['usuarios','Equipo',Users],['promociones','Promociones',Star],['opiniones','Opiniones',MessageCircle],['historial','Historial',History],['auditoria','Auditoría',ShieldCheck]] : [['resumen','Resumen',BarChart3],['pedidos','Pedidos',Bell],['mesas','Mesas',MapPin],['venta','Nueva venta',ShoppingBag],['caja','Turnos de caja',History],['inventario','Inventario',Package],['historial','Historial',History]];
-  const load = async () => { if (!supabase || !profile) return; setLoading(true); setError(''); try { const [productRows, orderRows, saleRows, staffRows, auditRows, availability] = await Promise.all([unwrap(supabase.from('productos').select('*').order('nombre')), unwrap(supabase.from('pedidos').select('*').order('created_at', { ascending: false }).limit(100)), unwrap(supabase.from('ventas').select('*').order('fecha', { ascending: false }).limit(100)), admin ? unwrap(supabase.from('perfiles_web').select('*').order('creado_en', { ascending: false })) : [], admin ? unwrap(supabase.from('auditoria_web').select('*').order('creado_en', { ascending: false }).limit(100)) : [], loadAvailability()]); setProducts(productRows.map((product) => ({ ...product, exhaustedOptions: availability.get(product.id) }))); setOrders(orderRows); setSales(saleRows); setStaff(staffRows); setAudit(auditRows); } catch (requestError) { setError(requestError.message); } finally { setLoading(false); } };
+  const pendingOnly = path.endsWith('/pedidos/pendientes');
+  const cashAlerts = useOrderAlerts(orders, awaitingCash);
+  const navigation = admin ? [['resumen','Resumen',BarChart3],['pedidos','Pedidos',Bell],['cocina','Cocina',ChefHat],['mesas','Mesas',MapPin],['venta','Nueva venta',ShoppingBag],['caja','Turnos de caja',History],['inventario','Inventario',Package],['ingredientes','Ingredientes',Coffee],['usuarios','Equipo',Users],['promociones','Promociones',Star],['opiniones','Opiniones',MessageCircle],['historial','Historial',History],['auditoria','Auditoría',ShieldCheck]] : [['resumen','Resumen',BarChart3],['pedidos','Pedidos',Bell],['cocina','Cocina',ChefHat],['mesas','Mesas',MapPin],['venta','Nueva venta',ShoppingBag],['caja','Turnos de caja',History],['inventario','Inventario',Package],['historial','Historial',History]];
+  const load = async () => { if (!supabase || !profile) return; setLoading(true); setError(''); try { const [productRows, orderRows, saleRows, staffRows, availability] = await Promise.all([unwrap(supabase.from('productos').select('*').order('nombre')), unwrap(supabase.from('pedidos').select('*').order('created_at', { ascending: false }).limit(100)), admin ? [] : unwrap(supabase.from('ventas').select('*').order('fecha', { ascending: false }).limit(100)), admin ? unwrap(supabase.from('perfiles_web').select('*').order('creado_en', { ascending: false })) : [], loadAvailability()]); setProducts(productRows.map((product) => ({ ...product, exhaustedOptions: availability.get(product.id) }))); setOrders(orderRows); setSales(saleRows); setStaff(staffRows); } catch (requestError) { setError(requestError.message); } finally { setLoading(false); } };
+  const refresh = () => { setHistoryRefresh((value) => value + 1); return load(); };
   useEffect(() => { load(); }, [profile, tab]);
-  useEffect(() => { if (!supabase) return; const channel = supabase.channel('operacion-atipax').on('postgres_changes', { event: '*', schema: 'public', table: 'pedidos' }, load).subscribe(); return () => supabase.removeChannel(channel); }, [profile]);
+  useEffect(() => { if (!supabase) return; const channel = supabase.channel('operacion-atipax').on('postgres_changes', { event: '*', schema: 'public', table: 'pedidos' }, refresh).subscribe(); return () => supabase.removeChannel(channel); }, [profile]);
   if (!session) return <Gate title="Inicia sesión para continuar" action={() => go('/login')} />;
   if (!profile?.activo || !['admin', 'vendedor'].includes(profile.rol)) return <Gate title="Tu cuenta no tiene un perfil activo" action={() => go('/')} />;
   if (path.startsWith('/admin') && !admin) return <Gate title="Esta sección es exclusiva del propietario" action={() => go('/vendedor/resumen')} />;
@@ -311,10 +321,10 @@ function PrivateArea({ path, go, session, profile }) {
       .update({ estado: next }).eq('id', order.id).eq('estado', order.estado).select('id');
     setNotice(updateError?.message || (data?.length
       ? `Pedido actualizado a ${orderStatus[next]}.` : 'El estado ya cambió. Actualizamos la lista.'));
-    if (!updateError) load();
+    if (!updateError) await refresh();
   };
   const salesTotal = sales.filter((sale) => sale.estado !== 'anulada').reduce((sum, sale) => sum + Number(sale.total || 0), 0), lowStock = products.filter((product) => Number(product.stock) <= Number(product.stock_minimo || 0));
-  return <div className="dashboard"><aside className="sidebar"><Brand onClick={() => go('/')} /><div className="user-card"><b>{profile.nombre || session.user.email}</b><span>{admin ? 'Propietario' : 'Vendedor'}</span></div><nav>{navigation.map(([name,label,Icon]) => <button className={tab === name ? 'active' : ''} onClick={() => navTo(name)} key={name}><Icon /> <span>{label}</span></button>)}</nav><button className="logout" onClick={logout}><LogOut /> <span>Cerrar sesión</span></button></aside><main className="dashboard-main"><header className="dashboard-head">
+  return <div className="dashboard"><aside className="sidebar"><Brand onClick={() => go('/')} /><div className="user-card"><b>{profile.nombre || session.user.email}</b><span>{admin ? 'Propietario' : 'Vendedor'}</span></div><nav aria-label="Panel del equipo">{navigation.map(([name,label,Icon]) => <button className={tab === name ? 'active' : ''} onClick={() => navTo(name)} key={name} aria-label={label} title={label} aria-current={tab === name ? 'page' : undefined}><Icon aria-hidden="true" /> <span>{label}</span></button>)}</nav><button className="logout" onClick={logout} aria-label="Cerrar sesión"><LogOut /> <span>Cerrar sesión</span></button></aside><main className="dashboard-main"><header className="dashboard-head">
       <div><span className="eyebrow">{admin ? 'CENTRO DE CONTROL' : 'PUNTO DE VENTA'}</span>
         <h1>{navigation.find(([name]) => name === tab)?.[1]}</h1>
       </div>
@@ -322,7 +332,7 @@ function PrivateArea({ path, go, session, profile }) {
         <a className="primary-button" href={sitePath('/kiosco')} target="_blank" rel="noopener noreferrer">
           <Monitor aria-hidden="true" /> Abrir kiosco
         </a>
-        <button className="secondary-button" onClick={load} aria-label="Actualizar">
+        <button className="secondary-button" onClick={refresh} aria-label="Actualizar">
           <RefreshCw aria-hidden="true" className={loading ? 'spin' : ''} /> Actualizar
         </button>
       </div>
@@ -333,53 +343,67 @@ function PrivateArea({ path, go, session, profile }) {
           <a className="secondary-button" href={sitePath('/turnos')} target="_blank" rel="noopener noreferrer">Abrir pantalla de retiro</a>
         </div>
       </Panel>
-      <div className="metric-grid"><Metric label="Ventas acumuladas" value={money(salesTotal)} /><Metric label="Pedidos activos" value={orders.filter((order) => !['entregado','cancelado'].includes(order.estado)).length} /><Metric label="Productos" value={products.length} /><Metric label="Stock bajo" value={lowStock.length} warning={lowStock.length > 0} /></div><Panel title="Pedidos recientes"><Orders rows={orders.slice(0, 8)} update={completeOrder} /></Panel></>}
-    {tab === 'pedidos' && <Panel title="Gestión de pedidos" subtitle="Los cambios aparecen en tiempo real."><Orders rows={orders} update={completeOrder} onPaid={load} onDispatched={load} /></Panel>}
+      {admin && <AdminCashSummary refresh={historyRefresh} openSales={() => navTo('historial')} openPending={() => navTo('pedidos/pendientes')} />}
+      <div className="metric-grid">{!admin && <Metric label="Ventas acumuladas" value={money(salesTotal)} />}<Metric label="Pedidos activos" value={orders.filter((order) => !['entregado','cancelado'].includes(order.estado)).length} /><Metric label="Productos" value={products.length} /><Metric label="Stock bajo" value={lowStock.length} warning={lowStock.length > 0} /></div><Panel title="Pedidos recientes"><Orders rows={orders.slice(0, 8)} update={completeOrder} onPaid={refresh} /></Panel></>}
+    {tab === 'pedidos' && <Panel title={pendingOnly ? 'Pedidos pendientes de cobro' : 'Gestión de pedidos'}
+      action={<button className="secondary-button" onClick={() => navTo(pendingOnly ? 'pedidos' : 'pedidos/pendientes')}>
+        <ShoppingBag aria-hidden="true" /> {pendingOnly ? 'Ver pedidos recientes' : 'Ver pendientes de cobro'}
+      </button>}>
+      {pendingOnly ? <PendingOrders refresh={historyRefresh} onPaid={refresh} />
+        : <Orders rows={orders} update={completeOrder} onPaid={refresh} onDispatched={load} />}
+      <button className="secondary-button" type="button" aria-pressed={cashAlerts.enabled} onClick={cashAlerts.toggle}><Bell aria-hidden="true" /> {cashAlerts.enabled ? 'Avisos de caja activados' : 'Activar avisos de caja'}</button>
+      {cashAlerts.status && <p role="status">{cashAlerts.status}</p>}
+    </Panel>}
+    {tab === 'cocina' && <KitchenQueue update={completeOrder} renderDetail={(order) => <OrderDetails order={order} />} />}
     {tab === 'venta' && <PointOfSale products={products} done={() => { setNotice('Venta registrada correctamente.'); load(); }} />}
     {tab === 'inventario' && <Inventory products={products} admin={admin} done={load} notify={setNotice} />}
     {tab === 'ingredientes' && admin && <Ingredients products={products} />}
-    {tab === 'caja' && <CashShifts userId={session.user.id} staff={staff} />}
+    {tab === 'caja' && <CashShifts userId={session.user.id} staff={staff} revision={historyRefresh} />}
     {tab === 'mesas' && <TablesView admin={admin} update={completeOrder} />}
-    {tab === 'historial' && <OperationsHistory admin={admin} update={completeOrder} />}
+    {tab === 'historial' && <OperationsHistory admin={admin} update={completeOrder} refresh={historyRefresh} onPaid={refresh} />}
     {tab === 'usuarios' && admin && <Staff userId={session.user.id} rows={staff} done={load} notify={setNotice} />}
     {tab === 'promociones' && admin && <Promotions userId={session.user.id} notify={setNotice} />}
     {tab === 'opiniones' && admin && <ReviewModeration notify={setNotice} />}
-    {tab === 'auditoria' && admin && <AuditPanel staff={staff} />}
+    {tab === 'auditoria' && admin && <AuditPanel staff={staff} dashboardRefresh={historyRefresh} />}
   </main></div>;
 }
 
 const historySources = {
-  ventas: { table: 'ventas', date: 'fecha', label: 'Ventas' },
-  pedidos: { table: 'pedidos', date: 'created_at', label: 'Pedidos' },
-  movimientos: { table: 'auditoria_web', date: 'creado_en', label: 'Cambios y movimientos' },
+  ventas: { table: 'ventas', date: 'fecha', label: 'Ventas', Icon: BarChart3 },
+  pedidos: { table: 'pedidos', date: 'created_at', label: 'Pedidos', Icon: ShoppingBag },
+  movimientos: { table: 'auditoria_web', date: 'creado_en', label: 'Cambios y movimientos', Icon: History },
 };
 
-function OperationsHistory({ admin, update }) {
+function OperationsHistory({ admin, update, refresh, onPaid }) {
   const [type, setType] = useState('ventas');
   const [page, setPage] = useState(0);
   const [result, setResult] = useState(null);
   const source = historySources[type];
+  const showSalesReport = admin && type === 'ventas';
   useEffect(() => {
+    if (showSalesReport) return;
     let active = true;
     const start = page * 25;
     unwrap(supabase.from(source.table).select('*')
       .order(source.date, { ascending: false }).order('id', { ascending: false }).range(start, start + 25))
-      .then((rows) => { if (active) setResult({ type, page, rows }); })
-      .catch((error) => { if (active) setResult({ type, page, error: error.message }); });
+      .then((rows) => { if (active) setResult({ type, page, refresh, rows }); })
+      .catch((error) => { if (active) setResult({ type, page, refresh, error: error.message }); });
     return () => { active = false; };
-  }, [source, type, page]);
-  const current = result?.type === type && result.page === page ? result : null;
+  }, [source, type, page, showSalesReport, refresh]);
+  const current = result?.type === type && result.page === page && result.refresh === refresh ? result : null;
   const rows = current?.rows?.slice(0, 25);
   return <Panel title="Historial de operaciones">
-    <div className="chips" aria-label="Tipo de historial">
-      {Object.entries(historySources).filter(([id]) => admin || id !== 'movimientos').map(([id, entry]) =>
+    <div className="chips history-tabs" aria-label="Tipo de historial">
+      {Object.entries(historySources).filter(([id]) => admin || id !== 'movimientos').map(([id, { Icon, label }]) =>
         <button key={id} className={type === id ? 'active' : ''} aria-pressed={type === id}
-          onClick={() => { setType(id); setPage(0); }}>{entry.label}</button>)}
+          onClick={() => { setType(id); setPage(0); }}><Icon aria-hidden="true" />{label}</button>)}
     </div>
+    {admin && <div hidden={!showSalesReport}><SalesReport refresh={refresh} /></div>}
+    {!showSalesReport && <>
     {!current && <p role="status">Cargando historial…</p>}
     {current?.error && <Alert text={current.error} />}
     {rows && (type === 'ventas' ? <Sales rows={rows} /> : type === 'pedidos'
-      ? <Orders rows={rows} update={update} />
+      ? <Orders rows={rows} update={update} onPaid={onPaid} />
       : <DataTable rows={rows.map(({ detalle, ...row }) => ({
         ...row, cambio: detalle?.antes != null && detalle?.despues != null
           ? `${detalle.antes} → ${detalle.despues}` : '—',
@@ -389,6 +413,7 @@ function OperationsHistory({ admin, update }) {
       <span>Página {page + 1}</span>
       <button disabled={(current?.rows?.length || 0) <= 25} onClick={() => setPage(page + 1)}>Siguiente</button>
     </div>
+    </>}
   </Panel>;
 }
 
@@ -398,19 +423,24 @@ function TablesView({ admin, update }) {
   const [busy, setBusy] = useState(false);
   const load = async () => {
     try {
-      const [rows, tableResponse] = await Promise.all([
+      const [rows, tableResponse, accountResponse] = await Promise.all([
         unwrap(supabase.from('pedidos').select('*').eq('tipo_entrega', 'mesa')
           .in('estado', ['recibido', 'preparando', 'listo']).order('created_at')),
         supabase.from('mesas_web').select('*').order('numero'),
+        supabase.rpc('web_cuentas_mesa_abiertas'),
       ]);
       if (tableResponse.error?.code === 'PGRST205') {
         setResult({ rows, tables: [], awaitingMigration: true });
         return;
       }
-      setResult({ rows, tables: await unwrap(tableResponse) });
+      setResult({ rows, tables: await unwrap(tableResponse), accounts: accountResponse.error?.code === 'PGRST202' ? [] : await unwrap(accountResponse) });
     } catch (error) { setResult({ error: error.message }); }
   };
-  useEffect(() => { load(); }, []);
+  useEffect(() => {
+    load();
+    const timer = setInterval(load, 12000);
+    return () => clearInterval(timer);
+  }, []);
   const change = async (request) => {
     setBusy(true);
     setError('');
@@ -432,7 +462,7 @@ function TablesView({ admin, update }) {
   }
   const activeTables = tables.filter((table) => table.activa);
   return <Panel title="Control del salón" action={<button className="secondary-button" onClick={load}>Actualizar mesas</button>}>
-    {tables.length > 0 && <TablePlan tables={tables} groups={groups} />}
+    {tables.length > 0 && <TablePlan tables={tables} groups={groups} accounts={result.accounts} onInspect={load} />}
     {!result && <p role="status">Cargando mesas…</p>}
     {result?.error && <Alert text={result.error} />}
     {error && <Alert text={error} />}
@@ -445,10 +475,15 @@ function TablesView({ admin, update }) {
     {result?.tables?.length === 0 && <Empty icon={MapPin} text="Todavía no hay mesas registradas." />}
     {[...tables, ...(groups.has(null) ? [null] : [])].map((table) => {
       const rows = groups.get(table?.numero ?? null) || [];
+      const openAccount = result?.accounts?.some(({ mesas }) => mesas.includes(table?.numero));
       return <section className="panel" key={table?.numero ?? 'unassigned'}>
         <h3>{table ? `Mesa ${table.numero}` : 'Sin mesa asignada'}</h3>
-        {table && <p>{!table.activa ? 'Desactivada' : rows.length ? 'Ocupada' : 'Libre'} · {table.capacidad} personas</p>}
-        {admin && table && <button className="secondary-button" disabled={busy || (!!rows.length && table.activa)}
+        {table && <p>{!table.activa ? 'Desactivada' : table.ocupada_desde || rows.length || openAccount ? 'Ocupada' : 'Libre'} · {table.capacidad} personas</p>}
+        {table?.activa && <button className="secondary-button" disabled={busy || Boolean(openAccount)}
+          onClick={() => change(supabase.rpc('web_ocupar_mesa', { p_mesa: table.numero, p_ocupada: !table.ocupada_desde }))}>
+          {table.ocupada_desde ? 'Liberar mesa' : 'Marcar mesa ocupada'}
+        </button>}
+        {admin && table && <button className="secondary-button" disabled={busy || Boolean(openAccount) || (!!rows.length && table.activa) || Boolean(table.ocupada_desde)}
           onClick={() => change(supabase.from('mesas_web').update({ activa: !table.activa }).eq('numero', table.numero))}>
           {table.activa ? 'Desactivar mesa' : 'Activar mesa'}
         </button>}
@@ -465,26 +500,55 @@ function TablesView({ admin, update }) {
   </Panel>;
 }
 
-function Orders({ rows, update, onPaid, onDispatched }) {
+function PendingOrders({ refresh, onPaid }) {
+  const [page, setPage] = useState(0);
+  const [result, setResult] = useState(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    const start = page * 25;
+    unwrap(supabase.from('web_pedidos_pendientes_cobro').select('*')
+      .order('created_at', { ascending: false }).order('id', { ascending: false })
+      .range(start, start + 25).abortSignal(controller.signal))
+      .then((rows) => {
+        if (controller.signal.aborted) return;
+        if (!rows.length && page) setPage(page - 1);
+        else setResult({ page, refresh, rows });
+      })
+      .catch((error) => { if (!controller.signal.aborted) setResult({ page, refresh, error: error.message }); });
+    return () => controller.abort();
+  }, [page, refresh]);
+  const current = result?.page === page && result.refresh === refresh ? result : null;
+  if (!current) return <p role="status">Cargando pedidos pendientes…</p>;
+  if (current.error) return <Alert text={current.error} />;
+  return <>
+    <Orders rows={current.rows.slice(0, 25)} onPaid={onPaid} paymentOnly />
+    {(page > 0 || current.rows.length > 25) && <div className="chips" aria-label="Páginas de pedidos pendientes">
+      <button disabled={!page} onClick={() => setPage(page - 1)}>Anterior</button><span>Página {page + 1}</span>
+      <button disabled={current.rows.length <= 25} onClick={() => setPage(page + 1)}>Siguiente</button>
+    </div>}
+  </>;
+}
+
+function Orders({ rows, update, onPaid, onDispatched, paymentOnly }) {
   const [search, setSearch] = useState('');
   const [paidLocally, setPaidLocally] = useState({});
   const filtered = rows.filter((order) => String(order.codigo || order.id).toLowerCase().includes(search.trim().replace(/^#/, '').toLowerCase()));
-  if (!rows.length) return <Empty icon={Bell} text="No hay pedidos todavía." />;
-  return <><label className="search-box">Código de pedido <input value={search} onChange={(event) => setSearch(event.target.value)} /></label>{!filtered.length && <p>No hay pedidos con ese código.</p>}<div className="order-list">{filtered.map((row) => { const order = paidLocally[row.id] ? { ...row, pagado_en: paidLocally[row.id] } : row; return <article key={order.id}>
+  if (!rows.length) return <Empty icon={Bell} text={paymentOnly ? 'No hay pedidos pendientes de cobro.' : 'No hay pedidos todavía.'} />;
+  return <><label className="search-box">{paymentOnly ? 'Código en esta página' : 'Código de pedido'} <input value={search} onChange={(event) => setSearch(event.target.value)} /></label>{!filtered.length && <p>No hay pedidos con ese código.</p>}<div className="order-list">{filtered.map((row) => { const order = paidLocally[row.id] ? { ...row, ...paidLocally[row.id] } : row; return <article key={order.id}>
     <div className="order-code"><b>#{String(order.codigo || order.id).slice(-8)}</b><span>{dateTime(order.created_at)}</span></div>
     <div><b>{order.cliente_nombre || 'Cliente'}</b><span>{order.origen === 'kiosco' ? 'Kiosco · ' + (order.tipo_entrega === 'mesa' ? 'Comer aquí' : 'Para llevar') : order.mesero_id ? 'Mesero · Mesa ' + order.mesa_numero : order.tipo_entrega || order.origen}</span></div>
     <b>{money(order.total)}</b>
     <span className={`status status-${order.estado}`}>{orderStatus[order.estado] || order.estado}</span>
-    {order.origen === 'kiosco' && <KioskPayment order={order} onPaid={async () => {
-      setPaidLocally((current) => ({ ...current, [order.id]: new Date().toISOString() }));
+    {onPaid && <OrderPayment order={order} onPaid={async (saleId) => {
+      setPaidLocally((current) => ({ ...current, [order.id]: { pagado_en: new Date().toISOString(), saleId } }));
       await onPaid?.();
     }} />}
-    {nextOrderStatus[order.estado] && !(order.tipo_entrega === 'delivery' && order.estado === 'listo') && (order.origen !== 'kiosco' || order.pagado_en || order.estado !== 'recibido') && <button className="secondary-button" onClick={() => update(order)}>
+    {update && nextOrderStatus[order.estado] && !(order.tipo_entrega === 'delivery' && order.estado === 'listo') && (order.origen !== 'kiosco' || order.pagado_en || order.estado !== 'recibido') && <button className="secondary-button" onClick={() => update(order)}>
       {orderStatus[nextOrderStatus[order.estado]]}<ChevronRight />
     </button>}
     <OrderDetails order={order} />
     {onDispatched && <DeliveryDispatch order={order} onAssigned={onDispatched} />}
-    {['web', 'kiosco'].includes(order.origen) && order.estado === 'recibido' && !order.pagado_en &&
+    {update && ['web', 'kiosco'].includes(order.origen) && order.estado === 'recibido' && !order.pagado_en &&
       <button className="table-action order-cancel" onClick={() => {
         if (window.confirm('¿Cancelar este pedido?')) update(order, 'cancelado');
       }}>Cancelar pedido</button>}
@@ -494,6 +558,20 @@ function Orders({ rows, update, onPaid, onDispatched }) {
 function OrderDetails({ order }) {
   const [items, setItems] = useState(null);
   const [error, setError] = useState('');
+  const [rider, setRider] = useState(undefined);
+  useEffect(() => {
+    let active = true;
+    setRider(undefined);
+    if (order.tipo_entrega === 'delivery' && order.repartidor_id) {
+      unwrap(supabase.rpc('web_nombre_repartidor_pedido', { p_pedido: order.id }), null)
+        .then((name) => { if (active) setRider(name); })
+        .catch(() => { if (active) setRider(null); });
+    }
+    return () => { active = false; };
+  }, [order.id, order.tipo_entrega, order.repartidor_id]);
+  const hasCoordinates = order.latitud_entrega != null && order.longitud_entrega != null
+    && Math.abs(Number(order.latitud_entrega)) <= 90 && Math.abs(Number(order.longitud_entrega)) <= 180;
+  const destination = hasCoordinates ? `${order.latitud_entrega},${order.longitud_entrega}` : order.direccion_entrega?.trim();
   const load = async (event) => {
     if (!event.currentTarget.open || items) return;
     setError('');
@@ -511,6 +589,12 @@ function OrderDetails({ order }) {
     {order.cliente_nombre && <p>Cliente: {order.cliente_nombre}</p>}
     {order.cliente_telefono && <p>Teléfono: <a href={`tel:${order.cliente_telefono.replace(/[^+\d]/g, '')}`}>{order.cliente_telefono}</a></p>}
     {order.notas && <p>Indicaciones: {order.notas}</p>}
+    {order.tipo_entrega === 'delivery' && <div className="order-destination">
+      <p><strong>Dirección de entrega.</strong> {order.direccion_entrega || 'Sin dirección registrada'}</p>
+      <p><strong>Repartidor.</strong> {order.repartidor_id ? rider ?? (rider === null ? 'Nombre no disponible' : 'Cargando nombre…') : 'Sin asignar'}</p>
+      {destination && <a className="secondary-button" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(destination)}`}
+        target="_blank" rel="noopener noreferrer"><MapPin aria-hidden="true" /> Abrir mapa</a>}
+    </div>}
     {error ? <Alert text={error} /> : items === null ? <p>Cargando productos…</p>
       : items.length ? <ul>{items.map((item) => <li key={item.id}>
         {item.cantidad} × {item.nombre} · {money(item.subtotal)}
@@ -760,11 +844,12 @@ function Promotions({ userId, notify }) {
       </form>
     </Panel>
     <Panel title="Promociones">
+      <p>Ejemplos para probar. Activa <strong>DEMOCAFE10</strong> (10 %) o <strong>DEMOBATIDO15</strong> (15 %), abre el kiosco y aplícalo al pedido. Se aplica un cupón al total de productos.</p>
       <DataTable rows={rows.map((row) => ({ ...row, estado: !row.activo ? 'Archivada'
         : row.termina_en && Date.parse(row.termina_en) < Date.now() ? 'Vencida' : 'Activa' }))}
         fields={['titulo','codigo','descuento','estado']} action={(row) => <>
           <button className="table-action" disabled={busy} onClick={() => setEditing(row)}>Editar</button>{' '}
-          <button className="table-action" disabled={busy} onClick={() => toggle(row)}>{row.activo ? 'Archivar' : 'Reactivar'}</button>
+          <button className="table-action" disabled={busy} onClick={() => toggle(row)}>{row.activo ? 'Archivar' : 'Activar'}</button>
         </>} />
     </Panel>
   </>;

@@ -1,15 +1,16 @@
 import { useEffect, useState } from 'react';
 import { supabase, unwrap } from './lib/supabase';
 import { money, dateTime } from './lib/format';
+import { paymentMethods } from './AdminCash';
 
-function useOperations(read) {
+function useOperations(read, revision) {
   const [data, setData] = useState([]);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const refresh = async () => {
     try { setData(await read()); } catch (error) { setMessage(error.message); }
   };
-  useEffect(() => { refresh(); }, []);
+  useEffect(() => { refresh(); }, [revision]);
   const run = async (operation, success, form) => {
     setBusy(true);
     setMessage('');
@@ -98,9 +99,15 @@ export function Ingredients({ products }) {
   </div>;
 }
 
-export function CashShifts({ userId, staff }) {
-  const { data: shifts, message, busy, run } = useOperations(() =>
-    unwrap(supabase.from('turnos_caja_web').select('*').order('abre_en', { ascending: false }).limit(100)));
+export function CashShifts({ userId, staff, revision }) {
+  const { data, message, busy, run } = useOperations(() => Promise.all([
+    unwrap(supabase.from('turnos_caja_web').select('*')
+      .order('cierra_en', { nullsFirst: true, ascending: false })
+      .order('abre_en', { ascending: false }).limit(100)),
+    unwrap(supabase.rpc('web_previsualizar_mi_caja'), null),
+    supabase.rpc('web_movimientos_mi_caja').then((response) => response.error?.code === 'PGRST202' ? [] : unwrap(response)),
+  ]), revision);
+  const [shifts = [], preview, movements = []] = data;
   const open = shifts.find((row) => row.vendedor_id === userId && !row.cierra_en);
   const submit = (event) => {
     event.preventDefault();
@@ -114,6 +121,13 @@ export function CashShifts({ userId, staff }) {
     <section className="panel">
       <h2>{open ? 'Cerrar mi turno' : 'Abrir mi turno'}</h2>
       {open && <p>Fondo inicial {money(open.fondo)} · Abierto {dateTime(open.abre_en)}</p>}
+      {open && preview?.id === open.id && <>
+        <p><strong>Efectivo esperado en caja {money(preview.efectivo_esperado)}</strong></p>
+        <ul className="admin-cash-methods">
+          {paymentMethods.map(([id, label, Icon]) => <li key={id}><Icon aria-hidden="true" /><span>{label}</span>
+            <strong>{money(preview.metodos[id])}</strong></li>)}
+        </ul>
+      </>}
       <form className="editor" key={open?.id || 'nuevo'} onSubmit={submit}>
         <label>{open ? 'Efectivo contado (Bs)' : 'Fondo inicial (Bs)'}<input name="monto" type="number" min="0" max="9999999999.99" step=".01" required /></label>
         {open && <label>Motivo si hay diferencia<input name="motivo" maxLength="500" /></label>}
@@ -121,6 +135,17 @@ export function CashShifts({ userId, staff }) {
       </form>
       {message && <p role="status">{message}</p>}
     </section>
+    {open && <section className="panel">
+      <h2>Movimientos de mi turno</h2>
+      <p>Cajero: {staff.find(({ user_id }) => user_id === userId)?.nombre || 'Mi usuario'}. Últimos 50 movimientos.</p>
+      {movements.length ? <div className="table-wrap"><table><thead><tr>
+        <th>Fecha</th><th>Pedido</th><th>Método</th><th>Estado</th><th>Importe</th>
+      </tr></thead><tbody>{movements.map((entry) => <tr key={entry.id}>
+        <td>{dateTime(entry.fecha)}</td><td>{entry.codigo || 'Venta de caja'}</td>
+        <td>{paymentMethods.find(([id]) => id === entry.metodo_pago)?.[1] || entry.metodo_pago}</td>
+        <td>{entry.estado === 'anulada' ? 'Anulada' : entry.estado === 'completada' ? 'Cobrada' : entry.estado}</td><td>{money(entry.total)}</td>
+      </tr>)}</tbody></table></div> : <p>El turno aún no tiene movimientos.</p>}
+    </section>}
     <section className="panel">
       <h2>Historial de caja</h2>
       <div className="table-wrap"><table><thead><tr>

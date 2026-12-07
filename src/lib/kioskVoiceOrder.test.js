@@ -2,7 +2,7 @@ import { completeRecognition, kioskSpeechGrammar } from './kioskVoiceGrammar.js'
 import { speakableKioskText } from './kioskPronunciation.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { interpretVoiceOrder, kioskVoiceCommand, voiceExtraSuggestions } from './kioskVoiceOrder.js';
+import { interpretVoiceOrder, kioskVoiceCommand, kioskVoiceTable, voiceExtraSuggestions } from './kioskVoiceOrder.js';
 
 const oat = { id: 'avena', variante: 'Avena', grupo: 'Leche', unidades: 1 };
 const capuchino = { nombre: 'Capuchino', extras_web: [oat] };
@@ -96,4 +96,50 @@ test('un pedido negado o con un extra desconocido queda pendiente de aclaración
 
 test('si la voz pierde el número de un producto plural pide aclararlo', () => {
   assert.match(interpretVoiceOrder('Dame capuchinos con avena', menu).message, /Cuántos/);
+});
+
+test('ofrece frases de seguimiento para la leche y la cobertura del batido', () => {
+  const cream = { id: 'crema', variante: 'Crema batida', grupo: 'Cobertura', unidades: 1 };
+  const smoothie = { nombre: 'Batido de frutilla', extras_web: [oat, cream] };
+  const catalog = [smoothie, brownie];
+  const grammar = JSON.parse(kioskSpeechGrammar(catalog, smoothie));
+  for (const phrase of ['sí con crema batida', 'ponle leche de avena', 'con crema batida y leche de avena']) {
+    assert.ok(grammar.includes(phrase), phrase);
+    const order = interpretVoiceOrder(phrase, catalog, smoothie);
+    assert.equal(order.product, smoothie);
+    assert.equal(order.updating, true);
+  }
+  assert.deepEqual(interpretVoiceOrder('Con crema batida y leche de avena', catalog, smoothie).extras, [oat, cream]);
+  assert.equal(interpretVoiceOrder('Un brownie', catalog, smoothie).product, brownie);
+  assert.match(interpretVoiceOrder('Con brownie', catalog, smoothie).message, /extra/);
+});
+
+test('distingue aceptar, escuchar la carta y reemplazar el último producto', () => {
+  const grammar = JSON.parse(kioskSpeechGrammar(menu, capuchino));
+  for (const phrase of ['aceptar pedido', 'dime todos los productos', 'cámbialo por un brownie', 'cámbialo por dos brownies']) {
+    assert.ok(grammar.includes(phrase), phrase);
+  }
+  assert.equal(kioskVoiceCommand('Aceptar pedido'), 'checkout');
+  assert.equal(kioskVoiceCommand('Dime todos los productos'), 'menu');
+  assert.deepEqual(interpretVoiceOrder('Cámbialo por dos brownies', menu, capuchino), {
+    product: brownie, extras: [], quantity: 2, replacing: true,
+  });
+  assert.equal(interpretVoiceOrder('Cambia el por un brownie', menu, capuchino).replacing, true);
+  assert.equal(interpretVoiceOrder('Mejor quiero un brownie', menu, capuchino).replacing, true);
+  assert.match(interpretVoiceOrder('Cámbialo por un brownie', menu).message, /Todavía/);
+  assert.equal(interpretVoiceOrder('Dame un brownie', menu, capuchino).replacing, undefined);
+});
+
+test('distingue confirmación, cancelación, lectura y número de mesa por voz', () => {
+  assert.equal(kioskVoiceCommand('Pagar en efectivo'), 'payment-cash');
+  assert.equal(kioskVoiceCommand('Pagar con código cu erre'), 'payment-qr');
+  assert.equal(kioskVoiceCommand('Pagar con QR'), 'payment-qr');
+  assert.equal(kioskVoiceCommand('Enviar pedido'), 'send');
+  assert.equal(kioskVoiceCommand('Sí, enviar'), 'send-yes');
+  assert.equal(kioskVoiceCommand('No enviar'), 'send-no');
+  assert.equal(kioskVoiceCommand('Léeme mi pedido'), 'read');
+  assert.equal(kioskVoiceCommand('Quita el último'), 'remove');
+  assert.equal(kioskVoiceTable('Mesa uno'), 1);
+  assert.equal(kioskVoiceTable('Mesa tres'), 3);
+  assert.equal(kioskVoiceTable('Mesa cero'), null);
 });

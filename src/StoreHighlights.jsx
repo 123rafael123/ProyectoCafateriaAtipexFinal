@@ -1,3 +1,4 @@
+import { ArrowDownRight, ArrowRight, Coffee, Gift, IceCreamCone, Sandwich } from 'lucide-react';
 import { sitePath } from './lib/sitePaths.js';
 import { cartLimit, money } from './lib/format';
 import './store-highlights.css';
@@ -8,14 +9,30 @@ const pairings = [
   { title: 'Almuerzo fresco', items: ['Emparedado de pollo al pesto', 'Batido de frutilla'], image: sitePath('/assets/carta-emparedado.jpg') },
 ];
 
-export function StoreHero() {
-  return <section className="atipax-hero">
-    <div><span>Café de especialidad · Cochabamba</span><h1>Una pausa.<br />Un buen café.</h1>
-      <p>Elige tu café, arma tu pedido y disfrútalo aquí o para llevar.</p>
-      <a className="primary-button" href="#menu">Pedir ahora</a>
-      <a className="atipax-hero-link" href="#combos">Ver combos</a>
-    </div>
-  </section>;
+const shortcuts = [['Cafés', Coffee], ['Emparedados', Sandwich], ['Postres', IceCreamCone]];
+
+export function StoreHero({ onCategory }) {
+  return <>
+    <section className="atipax-hero">
+      <div className="atipax-hero-copy">
+        <span className="atipax-hero-location">Atipax Cafetería <i /> Cochabamba</span>
+        <h1>Una pausa.<br /><em>Un buen café.</em></h1>
+        <p>Café, postres y batidos para disfrutar aquí o llevar contigo.</p>
+        <div className="atipax-hero-actions">
+          <a className="primary-button" href="#menu" onClick={() => onCategory('Todos')}>Explorar la carta <ArrowDownRight aria-hidden="true" /></a>
+          <a className="atipax-hero-link" href="#combos">Ver combos <ArrowRight aria-hidden="true" /></a>
+        </div>
+      </div>
+      <div className="atipax-hero-photo">
+        <img src={sitePath('/assets/carta-portada.jpg')} alt="Café de Atipax servido en la barra" fetchPriority="high" />
+        <img className="atipax-hero-dessert" src={sitePath('/assets/atipax-brownie.jpg')} alt="" />
+      </div>
+    </section>
+    <nav className="atipax-shortcuts" aria-label="Explorar la carta">
+      {shortcuts.map(([name, Icon]) => <a key={name} href="#menu" onClick={() => onCategory(name)}><Icon aria-hidden="true" /> {name}<ArrowRight aria-hidden="true" /></a>)}
+      <a href="#promos"><Gift aria-hidden="true" /> Promociones<ArrowRight aria-hidden="true" /></a>
+    </nav>
+  </>;
 }
 
 export function StoreHighlights({ products, renderProduct, startCombo, inCart }) {

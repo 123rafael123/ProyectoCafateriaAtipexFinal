@@ -5,11 +5,11 @@ import { adjustCart, cartLimit, cartTotal, money, normalizeCart } from './lib/fo
 import { loadAvailability } from './lib/sales';
 import { supabase, unwrap } from './lib/supabase';
 
-export function WaiterOrder({ onClose, onCreated }) {
+export function WaiterOrder({ onClose, onCreated, initialTable }) {
   const [menu, setMenu] = useState(null);
   const [loadError, setLoadError] = useState('');
   const [attempt, setAttempt] = useState(0);
-  const [mesa, setMesa] = useState('');
+  const [mesa, setMesa] = useState(initialTable == null ? '' : String(initialTable));
   const [notes, setNotes] = useState('');
   const [query, setQuery] = useState('');
   const [cart, setCart] = useState([]);
@@ -68,7 +68,7 @@ export function WaiterOrder({ onClose, onCreated }) {
 
   const visible = menu?.products.filter(({ nombre }) => nombre.toLowerCase().includes(query.trim().toLowerCase()));
   return <section className="panel waiter-order" aria-labelledby="waiter-order-title">
-    <header><h2 id="waiter-order-title">Nuevo pedido de mesa</h2>
+    <header><h2 id="waiter-order-title">{initialTable ? `Nueva ronda · Mesa ${initialTable}` : 'Nuevo pedido de mesa'}</h2>
       <button className="secondary-button" type="button" disabled={sending} onClick={onClose}>Volver</button>
     </header>
     {loadError && <><p role="alert">{loadError}</p><button className="secondary-button" type="button"

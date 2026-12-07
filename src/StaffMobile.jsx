@@ -1,3 +1,4 @@
+import { useOrderAlerts } from './lib/orderAlerts';
 import { WaiterOrder } from './WaiterOrder';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Bell, Bike, LogOut, RefreshCw, Utensils } from 'lucide-react';
@@ -6,6 +7,7 @@ import { supabase, unwrap } from './lib/supabase.js';
 import './staff-mobile.css';
 
 const refreshInterval = 12000;
+const readyToServe = (order) => order.estado === 'listo';
 const activeStates = ['listo', 'en_camino', 'preparando', 'recibido', 'entregado', 'cancelado'];
 
 function OrderItems({ orderId }) {
@@ -30,7 +32,7 @@ function OrderItems({ orderId }) {
   })}</ul>;
 }
 
-function StaffOrder({ order, delivery, saving, onAdvance }) {
+function StaffOrder({ order, delivery, saving, onAdvance, onRound }) {
   const [expanded, setExpanded] = useState(false);
   const destination = delivery ? order.direccion_entrega : order.mesa_numero ? 'Mesa ' + order.mesa_numero : 'Mesa por asignar';
   const phone = order.cliente_telefono?.replace(/[^+\d]/g, '');
@@ -54,6 +56,8 @@ function StaffOrder({ order, delivery, saving, onAdvance }) {
       <summary>Ver productos</summary>
       {expanded && <OrderItems orderId={order.id} />}
     </details>}
+    {!delivery && order.mesa_numero && ['recibido','preparando','listo'].includes(order.estado) && <button type="button"
+      className="secondary-button" disabled={saving} onClick={() => onRound(order.mesa_numero)}>Agregar ronda</button>}
     {order.notas && <p><b>Indicaciones</b> {order.notas}</p>}
     {move && <button className="primary-button" type="button" disabled={saving}
       onClick={() => onAdvance(order, move.status)}>{move.label}</button>}
@@ -65,7 +69,9 @@ export function StaffMobile({ profile, onLogout }) {
   const readRpc = delivery ? 'web_pedidos_delivery' : 'web_pedidos_mesero';
   const updateRpc = delivery ? 'web_avanzar_pedido_delivery' : 'web_avanzar_pedido_mesero';
   const [orders, setOrders] = useState(null);
+  const serviceAlerts = useOrderAlerts(delivery ? null : orders, readyToServe);
   const [takingOrder, setTakingOrder] = useState(false);
+  const [initialTable, setInitialTable] = useState(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [saving, setSaving] = useState(false);
@@ -99,15 +105,18 @@ export function StaffMobile({ profile, onLogout }) {
     }
     void load();
     const timer = setInterval(syncWhenVisible, refreshInterval);
+    const channel = delivery ? null : supabase.channel('mesero-pedidos').on('postgres_changes',
+      { event:'*', schema:'public', table:'pedidos' }, syncWhenVisible).subscribe();
     document.addEventListener('visibilitychange', syncWhenVisible);
     return () => {
       generation.current += 1;
       pendingRead.current?.abort();
       pendingRead.current = null;
       clearInterval(timer);
+      if (channel) supabase.removeChannel(channel);
       document.removeEventListener('visibilitychange', syncWhenVisible);
     };
-  }, [load]);
+  }, [load, delivery]);
 
   async function advance(order, nextStatus) {
     if (pendingUpdate.current) return;
@@ -145,7 +154,7 @@ export function StaffMobile({ profile, onLogout }) {
       </div>
       <button className="secondary-button" type="button" onClick={onLogout}><LogOut aria-hidden="true" /> Salir</button>
     </header>
-    {!delivery && takingOrder && <WaiterOrder onClose={() => setTakingOrder(false)} onCreated={(code) => {
+    {!delivery && takingOrder && <WaiterOrder key={initialTable ?? "new"} initialTable={initialTable} onClose={() => setTakingOrder(false)} onCreated={(code) => {
       setTakingOrder(false);
       setNotice('Pedido #' + code + ' enviado.');
       pendingRead.current?.abort();
@@ -154,19 +163,24 @@ export function StaffMobile({ profile, onLogout }) {
       void load();
     }} />}
     {!delivery && !takingOrder && <button className="primary-button" type="button"
-      onClick={() => { setNotice(''); setTakingOrder(true); }}>Nuevo pedido</button>}
+      onClick={() => { setNotice(''); setInitialTable(null); setTakingOrder(true); }}>Nuevo pedido</button>}
     <div className="staff-mobile__toolbar">
       <p>{delivery ? 'Entregas que te asignó caja' : 'Pedidos del salón'}</p>
       <button className="secondary-button" type="button" onClick={load} disabled={saving}>
         <RefreshCw aria-hidden="true" /> Actualizar
       </button>
     </div>
+    {!delivery && <button type="button" className="secondary-button" aria-pressed={serviceAlerts.enabled} onClick={serviceAlerts.toggle}>
+      <Bell aria-hidden="true" /> {serviceAlerts.enabled ? 'Avisos para servir activados' : 'Activar aviso cuando esté listo'}
+    </button>}
+    {serviceAlerts.status && <p role="status">{serviceAlerts.status}</p>}
     {notice && <p role="status">{notice}</p>}
     {error && <p className="alert" role="alert">{error}</p>}
     {!orders && <p role="status">Cargando pedidos…</p>}
     {!!sorted?.length && <div className="staff-mobile__orders">
       {sorted.map((order) => <StaffOrder key={order.id} order={order}
-        delivery={delivery} saving={saving} onAdvance={advance} />)}
+        delivery={delivery} saving={saving} onAdvance={advance}
+        onRound={(table) => { setNotice(''); setInitialTable(table); setTakingOrder(true); }} />)}
     </div>}
     {sorted?.length === 0 && !error && <p className="staff-mobile__empty"><Bell aria-hidden="true" />
       {delivery ? 'Todavía no tienes entregas asignadas.' : 'No hay pedidos de mesa pendientes.'}

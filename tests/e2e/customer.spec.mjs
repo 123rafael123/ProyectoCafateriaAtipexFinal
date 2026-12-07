@@ -12,6 +12,11 @@ test.beforeEach(async ({ page }) => {
     if (name === 'productos') return answer(route, products);
     if (name === 'categorias') return answer(route, [{id:'cafes',nombre:'Cafés'},{id:'postres',nombre:'Postres'}]);
     if (name === 'crear_pedido_kiosco') return answer(route, { code:'QA-123',total:12 });
+    if (name === 'web_mesas_kiosco') return answer(route, [
+      { numero: 3, capacidad: 4, estado: 'libre' },
+      { numero: 4, capacidad: 4, estado: 'ocupada' },
+      { numero: 5, capacidad: 2, estado: 'reservada', hasta: '2026-12-06T17:00:00-04:00' },
+    ]);
     if (name === 'consultar_cobro_kiosco') return answer(route, { pagado: true });
     return answer(route, []);
   });
@@ -64,8 +69,37 @@ test('aumenta cantidad y total', async ({page}) => {
 test('quita la última unidad', async ({page}) => {
   await cart(page); await button(page,'Quitar uno de Brownie').click(); await expect(button(page,'Confirmar pedido')).toBeDisabled();
 });
-test('identifica mesa en modalidad salón', async ({page}) => {
-  await cart(page,'Comer aquí'); await expect(page.getByLabel(/Número de mesa/)).toBeVisible();
+test('bloquea mesas ocupadas o reservadas y envía el número seleccionado', async ({page}) => {
+  await cart(page,'Comer aquí');
+  await expect(button(page,/Mesa 4 .*Ocupada/)).toBeDisabled();
+  await expect(button(page,/Mesa 5 .*Reservada hasta/)).toBeDisabled();
+  await expect(button(page,'Confirmar pedido')).toBeDisabled();
+  await button(page,/Mesa 3 .*Libre/).click();
+  const sent = page.waitForRequest((request) => request.url().endsWith('/rpc/crear_pedido_kiosco'));
+  await button(page,'Confirmar pedido').click();
+  expect((await sent).postDataJSON().p_mesa).toBe(3);
+  await expect(page.getByText('QA-123')).toBeVisible();
+});
+test('si otro kiosco toma la mesa conserva el carrito y permite elegir otra', async ({page}) => {
+  let taken = false;
+  await page.route('**/rpc/web_mesas_kiosco', (route) => answer(route, [
+    { numero: 3, capacidad: 4, estado: taken ? 'ocupada' : 'libre' },
+    { numero: 4, capacidad: 4, estado: 'libre' },
+  ]));
+  await page.route('**/rpc/crear_pedido_kiosco', (route) => {
+    if (route.request().postDataJSON().p_mesa !== 3) return answer(route, { code: 'QA-456', total: 12 });
+    taken = true;
+    return route.fulfill({ status: 400, json: { message: 'La mesa ya está ocupada o reservada' } });
+  });
+  await cart(page,'Comer aquí');
+  await button(page,/Mesa 3 .*Libre/).click();
+  await button(page,'Confirmar pedido').click();
+  await expect(page.getByRole('alert')).toContainText('La mesa ya está ocupada');
+  await expect(button(page,/Mesa 3 .*Ocupada/)).toBeDisabled();
+  await expect(page.getByText('Brownie',{exact:true})).toBeVisible();
+  await button(page,/Mesa 4 .*Libre/).click();
+  await button(page,'Confirmar pedido').click();
+  await expect(page.getByText('QA-456')).toBeVisible();
 });
 test('permite seleccionar efectivo', async ({page}) => {
   await cart(page); await page.getByRole('radio',{name:/Efectivo/}).check(); await expect(page.getByRole('radio',{name:/Efectivo/})).toBeChecked();
@@ -79,4 +113,78 @@ test('pide iniciar sesión para entrar a caja', async ({page}) => {
 });
 test('la pantalla de ingreso permite recuperar clave', async ({page}) => {
   await page.goto('/login'); await button(page,'Crear o recuperar mi contraseña').click(); await expect(button(page,'Enviar enlace')).toBeVisible();
+});
+
+test('aplica una promoción y envía el código para validarlo en el servidor', async ({page}) => {
+  await page.route('**/promociones_web?*', (route) => answer(route, [{
+    id: 'demo', titulo: 'Pausa Atipax', descripcion: 'Ejemplo', codigo: 'DEMOCAFE10', descuento: 10,
+  }]));
+  await page.route('**/rpc/web_cupon_kiosco', (route) => answer(route, 10));
+  await page.route('**/rpc/web_crear_kiosco_con_cupon', (route) => answer(route, { code:'QA-PROMO', total:10.80 }));
+  await menu(page);
+  await button(page,/Aplicar DEMOCAFE10/).click();
+  await button(page,/Brownie/).click();
+  await button(page,/Ver pedido/).click();
+  await expect(page.locator('.kiosk-review-total')).toContainText('Bs 10.80');
+  const submitted = page.waitForRequest((request) => request.url().endsWith('/rpc/web_crear_kiosco_con_cupon'));
+  await button(page,'Confirmar pedido').click();
+  expect((await submitted).postDataJSON()).toMatchObject({ p_codigo:'DEMOCAFE10', p_descuento:10 });
+  await expect(page.getByText('QA-PROMO')).toBeVisible();
+});
+
+test('la voz revisa el carrito y solo lo envía tras confirmar el resumen', async ({page}) => {
+  await page.addInitScript(() => {
+    window.voiceReplies = [];
+    Object.defineProperty(window.speechSynthesis, 'speak', { value: (utterance) => {
+      window.voiceReplies.push(utterance.text);
+      setTimeout(() => utterance.onend?.(), 0);
+    } });
+  });
+  await page.route('**/src/lib/kioskSpeech.js', (route) => route.fulfill({ contentType:'text/javascript', body: [
+    'export function captureKioskSpeech({onStatus, onResult}) {',
+    '  queueMicrotask(() => onStatus("listening"));',
+    '  window.say = (phrase) => { delete window.say; onResult(phrase); };',
+    '  return { cancel() { delete window.say; } };', '}',
+  ].join('\n') }));
+  let writes = 0;
+  await page.route('**/rpc/crear_pedido_kiosco', (route) => { writes += 1; return answer(route,{code:'QA-VOICE',total:12}); });
+  const say = async (phrase) => {
+    await page.waitForFunction(() => typeof window.say === 'function');
+    await page.evaluate((word) => window.say(word), phrase);
+  };
+  await menu(page);
+  await button(page,'Pedir por voz').click();
+  await say('Un brownie');
+  await say('Sí enviar');
+  expect(writes).toBe(0);
+  await say('Enviar pedido');
+  await say('No enviar');
+  expect(writes).toBe(0);
+  await say('Pagar en efectivo');
+  await say('Léeme mi pedido');
+  await expect.poll(() => page.evaluate(() => window.voiceReplies.join(' '))).toMatch(/12\.00 bolivianos\. Pago en caja en efectivo/);
+  await say('Enviar pedido');
+  await say('Pagar con QR');
+  await say('Sí enviar');
+  await expect.poll(() => page.evaluate(() => window.voiceReplies.join(' '))).toContain('Primero di');
+  expect(writes).toBe(0);
+  await say('Enviar pedido');
+  await say('Sí enviar');
+  await expect(page.getByText('QA-VOICE')).toBeVisible();
+  await expect(page.getByText(/paga .* con el QR del negocio/)).toBeVisible();
+  expect(writes).toBe(1);
+});
+
+test('la portada carga su foto y filtra la carta desde el acceso de postres en móvil', async ({page}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  const hero = page.locator('.atipax-hero');
+  await expect(hero.getByRole('heading', { level: 1 })).toContainText('Un buen café');
+  await expect.poll(() => hero.locator('img').first().evaluate((image) => image.naturalWidth)).toBeGreaterThan(0);
+  const menu = page.locator('#menu');
+  await expect(menu.getByRole('button', { name: 'Postres', exact: true })).toBeVisible();
+  await page.getByRole('navigation', { name: 'Explorar la carta' }).getByRole('link', { name: 'Postres' }).click();
+  await expect(menu.getByRole('heading', { name: 'Brownie', exact: true })).toBeVisible();
+  await expect(menu.getByRole('heading', { name: 'Espresso', exact: true })).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 });

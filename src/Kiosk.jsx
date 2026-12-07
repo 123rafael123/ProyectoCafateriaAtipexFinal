@@ -1,4 +1,5 @@
 import { assetPath } from './lib/sitePaths.js';
+import { discountedCartTotal, fetchPromotions } from './lib/promotions';
 import { KioskVoice } from './KioskVoice';
 import { KioskAttract } from './KioskAttract';
 import { KioskWelcome } from './KioskWelcome';
@@ -15,6 +16,26 @@ import { supabase, unwrap } from './lib/supabase';
 import './kiosk.css';
 
 const icons = { 'Bebidas frías': CupSoda, Cafés: Coffee, Emparedados: Sandwich, Batidos: CupSoda, Postres: CakeSlice, Helados: IceCreamCone };
+const salonTime = new Intl.DateTimeFormat('es-BO', { hour: '2-digit', minute: '2-digit', timeZone: 'America/La_Paz' });
+
+function KioskTablePicker({ tables, selected, choose, sending }) {
+  return <fieldset className="kiosk-table-card kiosk-table-picker" disabled={sending}>
+    <legend><Armchair aria-hidden="true" /> Número de mesa</legend>
+    <p>Elige una mesa libre. Horarios de Bolivia.</p>
+    <div className="kiosk-table-options">
+      {tables.map(({ numero, capacidad, estado, hasta, proxima_reserva }) => {
+        const label = estado === 'ocupada' ? 'Ocupada'
+          : estado === 'reservada' ? 'Reservada hasta ' + salonTime.format(new Date(hasta)) : 'Libre';
+        return <button key={numero} type="button" disabled={estado !== 'libre'} aria-pressed={selected === numero}
+          onClick={() => choose(numero)}>
+          <b>Mesa {numero}</b><small>{capacidad} {capacidad === 1 ? 'persona' : 'personas'}</small>
+          <small>{label}</small>
+          {estado === 'libre' && proxima_reserva && <small>Reserva a las {salonTime.format(new Date(proxima_reserva))}</small>}
+        </button>;
+      })}
+    </div>
+  </fieldset>;
+}
 
 async function loadMenu() {
   if (!supabase) throw new Error('La conexión del kiosco todavía no está configurada.');
@@ -30,10 +51,19 @@ async function loadMenu() {
 
 export function Kiosk() {
   const [products, setProducts] = useState([]);
+  const [promotions, setPromotions] = useState([]);
+  const [coupon, setCoupon] = useState(null);
+  const [couponCode, setCouponCode] = useState('');
+  const [couponError, setCouponError] = useState('');
+  const [checkingCoupon, setCheckingCoupon] = useState(false);
+  const speakingReceipt = useRef(false);
+  const couponVersion = useRef(0);
   const [stage, setStage] = useState('videos');
   const [category, setCategory] = useState('Todo');
   const [mode, setMode] = useState('recoger');
-  const [table, setTable] = useState('');
+  const [table, setTable] = useState(null);
+  const [tableStatus, setTableStatus] = useState(null);
+  const [tableRefresh, setTableRefresh] = useState(0);
   const [cart, setCart] = useState([]);
   const [detail, setDetail] = useState(null);
   const [receipt, setReceipt] = useState(null);
@@ -62,11 +92,33 @@ export function Kiosk() {
     catch (failure) { setError(failure.message); }
     finally { setLoading(false); }
   };
-  useEffect(() => { refresh(); }, []);
+  useEffect(() => { refresh(); fetchPromotions(supabase).then(setPromotions).catch(() => {}); }, []);
+
+  const choosingTable = stage === 'confirmar' && mode === 'mesa';
+  useEffect(() => {
+    if (!choosingTable || !supabase) return;
+    const controller = new AbortController();
+    async function loadTables() {
+      try {
+        const rows = await unwrap(supabase.rpc('web_mesas_kiosco').abortSignal(controller.signal));
+        if (!controller.signal.aborted) setTableStatus({ rows });
+      } catch {
+        if (!controller.signal.aborted) setTableStatus({ error: true });
+      }
+    }
+    loadTables();
+    const timer = setInterval(loadTables, 10000);
+    return () => { clearInterval(timer); controller.abort(); };
+  }, [choosingTable, tableRefresh]);
+
+  const tables = tableStatus?.rows ?? [];
+  const tableAvailable = tables.some(({ numero, estado }) => numero === table && estado === 'libre');
 
   const reset = (nextStage = 'videos') => {
+    couponVersion.current++;
+    setCoupon(null); setCouponCode(''); setCouponError(''); setCheckingCoupon(false);
     setStage(nextStage); setCart([]); setDetail(null); setReceipt(null); setVoiceTarget(null);
-    setCategory('Todo'); setTable(''); setPaymentMethod('qr'); setPaymentStatus('pendiente'); setError(''); setIdle(false); request.current = null;
+    setCategory('Todo'); setTable(null); setTableStatus(null); setPaymentMethod('qr'); setPaymentStatus('pendiente'); setError(''); setIdle(false); request.current = null;
   };
   useEffect(() => {
     if (stage === 'videos' || sending) return;
@@ -106,6 +158,17 @@ export function Kiosk() {
     return () => { active = false; clearTimeout(timer); };
   }, [stage, paymentStatus]);
 
+  useEffect(() => {
+    if (stage !== 'listo' || !speakingReceipt.current || !window.speechSynthesis || !window.SpeechSynthesisUtterance) return;
+    speakingReceipt.current = false;
+    const code = String(receipt.code).split('').join(' ');
+    const method = paymentMethod === 'efectivo' ? 'en efectivo' : 'con código cu erre';
+    const message = new window.SpeechSynthesisUtterance('Pedido recibido. Tu código es ' + code + '. Preséntalo en caja para pagar ' + method + '.');
+    message.lang = 'es';
+    window.speechSynthesis.speak(message);
+    return () => window.speechSynthesis.cancel();
+  }, [stage, receipt, paymentMethod]);
+
   const openMenu = (delivery) => {
     setMode(delivery); setStage('menu'); refresh();
   };
@@ -131,14 +194,16 @@ export function Kiosk() {
 
   const lastVoiceItem = cart.find((item) => item.lineId === voiceTarget?.lineId && item.lineId);
   const lastVoiceProduct = products.find(({ id }) => id === lastVoiceItem?.id);
-  const addVoiceOrder = ({ product, extras, quantity, updating }) => {
+  const addVoiceOrder = ({ product, extras, quantity, updating, replacing }) => {
     registerActivity.current?.();
-    const target = updating ? lastVoiceItem : null;
-    if (updating && (!target || target.id !== product.id)) {
+    const target = updating || replacing ? lastVoiceItem : null;
+    if ((updating || replacing) && (!target || (updating && target.id !== product.id))) {
       return { warning: 'Ese producto ya no está en tu pedido. Dime qué quieres agregar.' };
     }
     const unitsToAdd = updating ? voiceTarget.quantity : quantity;
-    const available = updating ? target.cantidad : cartLimit(product) - units(product.id);
+    const unitsToRemove = target ? Math.min(target.cantidad, voiceTarget.quantity) : 0;
+    const available = updating ? target.cantidad : cartLimit(product) - units(product.id)
+      + (target?.id === product.id ? unitsToRemove : 0);
     if (unitsToAdd > available) return {
       warning: available > 0
         ? 'Quedan ' + available + ' unidades de ' + product.nombre + '.'
@@ -148,7 +213,7 @@ export function Kiosk() {
       return { warning: 'Esa opción está agotada. Puedes elegir otra.' };
     }
 
-    const previousExtras = (target?.extras || []).filter((current) => !extras.some((extra) =>
+    const previousExtras = (updating ? target.extras || [] : []).filter((current) => !extras.some((extra) =>
       extra.id === current.id || (extra.grupo && extra.grupo === current.grupo)));
     const requested = [...previousExtras, ...extras];
     const selected = initialProductExtras(product, requested);
@@ -161,9 +226,9 @@ export function Kiosk() {
 
     const item = configuredProduct(product, selected);
     request.current = null;
-    setCart((current) => adjustCart(target ? adjustCart(current, target, -unitsToAdd) : current, item, unitsToAdd));
+    setCart((current) => adjustCart(target ? adjustCart(current, target, -unitsToRemove) : current, item, unitsToAdd));
     setVoiceTarget({ lineId: item.lineId, quantity: unitsToAdd });
-    return { suggestions: voiceExtraSuggestions(product, selected), units: unitsToAdd, total: item.precio * unitsToAdd };
+    return { suggestions: voiceExtraSuggestions(product, selected), units: unitsToAdd, total: item.precio * unitsToAdd, replaced: replacing ? target.nombre : null };
   };
   const openCheckout = () => {
     if (!cart.length) return false;
@@ -172,9 +237,38 @@ export function Kiosk() {
     return true;
   };
 
-  const submit = async (event) => {
-    event.preventDefault();
-    if (busy.current || !cart.length) return;
+  const chooseTable = (number) => {
+    if (!choosingTable || !tables.some(({ numero, estado }) => numero === number && estado === 'libre')) return false;
+    if (number !== table) request.current = null;
+    setTable(number); setError('');
+    return true;
+  };
+  const removeVoice = () => {
+    if (!lastVoiceItem || busy.current) return null;
+    const amount = Math.min(lastVoiceItem.cantidad, voiceTarget.quantity);
+    change(lastVoiceItem, -amount);
+    return (amount > 1 ? amount + " de " : "") + lastVoiceItem.nombre;
+  };
+  const applyCoupon = async (value) => {
+    const code = value.trim().toUpperCase();
+    if (!code || busy.current) return;
+    const revision = ++couponVersion.current;
+    setCouponCode(code); setCouponError(''); setCheckingCoupon(true);
+    try {
+      const rate = await unwrap(supabase.rpc('web_cupon_kiosco', { p_codigo: code }), null);
+      if (revision !== couponVersion.current) return;
+      if (rate == null) throw new Error('Este cupón no está vigente.');
+      request.current = null;
+      setCoupon({ code, rate: Number(rate) });
+    } catch (failure) {
+      if (revision === couponVersion.current) setCouponError(failure.message);
+    } finally { if (revision === couponVersion.current) setCheckingCoupon(false); }
+  };
+  const subtotal = cartTotal(cart);
+  const total = discountedCartTotal(cart, coupon?.rate);
+  const submit = async (event, voice = false) => {
+    event?.preventDefault();
+    if (busy.current || checkingCoupon || !cart.length || (mode === 'mesa' && (!table || (!tableAvailable && !request.current)))) return false;
     busy.current = true;
     setSending(true);
     setError('');
@@ -186,14 +280,26 @@ export function Kiosk() {
         const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
         request.current = [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join('-');
       }
-      const result = await unwrap(supabase.rpc('crear_pedido_kiosco', {
-        p_tipo_entrega: mode, p_mesa: mode === 'mesa' && table ? Number(table) : null,
+      const result = await unwrap(supabase.rpc(coupon ? 'web_crear_kiosco_con_cupon' : 'crear_pedido_kiosco', {
+        p_tipo_entrega: mode, p_mesa: mode === 'mesa' ? table : null,
         p_items: normalizeCart(cart), p_solicitud: request.current,
+        ...(coupon ? { p_codigo: coupon.code, p_descuento: coupon.rate } : {}),
       }), null);
       if (!result?.code) throw new Error('No recibimos el número de pedido. Intenta otra vez.');
+      speakingReceipt.current = voice;
       setReceipt(result); setCart([]); setStage('listo');
-    } catch (failure) { setError(failure.message); }
+      return true;
+    } catch (failure) {
+      setError(failure.message);
+      if (mode === 'mesa' && /mesa (ya está|no está)/i.test(failure.message)) {
+        request.current = null;
+        setTable(null);
+        setTableStatus(null);
+        setTableRefresh((value) => value + 1);
+      }
+    }
     finally { busy.current = false; setSending(false); }
+    return false;
   };
 
   const tabs = ['Todo', ...new Set(products.map((product) => product.categoria))];
@@ -214,17 +320,35 @@ export function Kiosk() {
       }}>Volver al inicio</button>}
     </header>
     {stage === 'inicio' && <KioskWelcome onStart={openMenu} />}
+    {(stage === 'menu' || stage === 'confirmar') && !loading && <div className="kiosk-voice-container">
+      <KioskVoice products={products} remaining={(product) => cartLimit(product) - units(product.id)} recentProduct={lastVoiceProduct}
+        onOrder={addVoiceOrder} onCheckout={openCheckout} onActivity={() => registerActivity.current?.()} paused={Boolean(detail) || sending}
+        voiceActions={{
+          ready: mode !== 'mesa' || Boolean(table && (tableAvailable || request.current)),
+          signature: JSON.stringify([mode, table, paymentMethod, coupon, normalizeCart(cart)]),
+          send: () => submit(null, true), chooseTable, choosePayment: setPaymentMethod, remove: removeVoice,
+          summary: () => cart.length ? ['Tu pedido.', ...cart.map((item) => {
+            const extras = (item.extras || []).filter(({ unidades, nombre }) => unidades !== 0 && !/^sin /i.test(nombre)).map(({ variante, nombre }) => variante || nombre);
+            return item.cantidad + ' de ' + item.nombre + (extras.length ? ' con ' + extras.join(', ') : '') + '.';
+          }), 'Total, ' + total.toFixed(2) + ' bolivianos. Pago en caja ' + (paymentMethod === 'efectivo' ? 'en efectivo.' : 'con código cu erre.')
+            + (mode === 'mesa' && table ? ' Mesa ' + table + '.' : mode === 'recoger' ? ' Para llevar.' : '')] : [],
+        }} />
+    </div>}
     {stage === 'menu' && <section className="kiosk-menu">
       <header className="kiosk-menu-heading">
         <h1 ref={menuHeading} tabIndex={-1}>La carta<em>.</em></h1>
         <span className="kiosk-menu-mode">{mode === 'mesa' ? <Utensils aria-hidden="true" /> : <ShoppingBag aria-hidden="true" />}
           {mode === 'mesa' ? 'Comer aquí' : 'Para llevar'}</span>
       </header>
-      {!loading && !error && <KioskVoice products={products} recentProduct={lastVoiceProduct}
-        onOrder={addVoiceOrder} onCheckout={openCheckout} onActivity={() => registerActivity.current?.()} paused={Boolean(detail)} />}
       <nav className="kiosk-tabs" aria-label="Categorías">
         {tabs.map((name) => { const Icon = icons[name] || Coffee; return <button key={name} aria-pressed={category === name} onClick={() => setCategory(name)}><Icon />{name}</button>; })}
       </nav>
+      {category === 'Todo' && promotions.length > 0 && <section className="kiosk-promotions" aria-label="Promociones vigentes">
+        {promotions.map((promo) => <article key={promo.id}><b>{promo.titulo}</b><p>{promo.descripcion}</p>
+          {promo.codigo && Number(promo.descuento) > 0 && <button type="button" disabled={checkingCoupon}
+            onClick={() => applyCoupon(promo.codigo)}>{coupon?.code === promo.codigo.toUpperCase() ? 'Aplicado' : 'Aplicar ' + promo.codigo + ' · ' + promo.descuento + '%'} </button>}
+        </article>)}{couponError && <p role="alert">{couponError}</p>}
+      </section>}
       {showPairing && <aside className="kiosk-offer" aria-label="Sugerencia de la carta">
         <div className="kiosk-offer-photos" aria-hidden="true">
           <img src={featuredCoffee.imagen_url} alt="" />
@@ -257,7 +381,7 @@ export function Kiosk() {
         </section>)}
       </div>}
       <footer className="kiosk-dock"><button disabled={!count} onClick={openCheckout}>
-        <ShoppingBag /> Ver pedido · {count}<strong>{money(cartTotal(cart))}</strong>
+        <ShoppingBag /> Ver pedido · {count}<strong>{money(total)}</strong>
       </button></footer>
     </section>}
     {stage === 'confirmar' && <section className="kiosk-checkout kiosk-review">
@@ -296,13 +420,18 @@ export function Kiosk() {
           })}</ul>
         </div>
         <form className="kiosk-review-summary" onSubmit={submit}>
-          {mode === 'mesa' && <div className="kiosk-table-card">
-            <span className="kiosk-choice-icon"><Armchair aria-hidden="true" /></span>
-            <div><label htmlFor="kiosk-table">Número de mesa <small>Opcional</small></label>
-              <input id="kiosk-table" type="number" min="1" max="999" inputMode="numeric" placeholder="Ej. 4" value={table} disabled={sending}
-                onChange={(event) => { request.current = null; setTable(event.target.value); }} />
-            </div>
-          </div>}
+          {choosingTable && <>
+            {!tableStatus && <p role="status">Consultando mesas…</p>}
+            {tableStatus?.error && <button className="secondary-button" type="button" onClick={() => {
+              setTableStatus(null); setTableRefresh((value) => value + 1);
+            }}>Reintentar consulta de mesas</button>}
+            {tableStatus?.rows && <KioskTablePicker tables={tables} selected={table} sending={sending}
+              choose={chooseTable} />}
+            {tableStatus?.rows && !table && !tables.some(({ estado }) => estado === 'libre') &&
+              <p role="status">No hay mesas libres en este momento. Consulta al equipo o pide para llevar.</p>}
+            {table && tableStatus?.rows && !tableAvailable && !request.current &&
+              <p role="status">Tu mesa ya no está disponible. Elige otra mesa.</p>}
+          </>}
           <fieldset className="kiosk-payment-options" disabled={sending}>
             <legend>Pago en caja</legend>
             {[
@@ -315,9 +444,19 @@ export function Kiosk() {
               <span className="kiosk-payment-check" aria-hidden="true"><Check /></span>
             </label>)}
           </fieldset>
-          <div className="kiosk-review-total"><span>Total a pagar</span><strong>{money(cartTotal(cart))}</strong></div>
+          <div className="kiosk-coupon">
+            <label>Cupón <input value={couponCode} maxLength={32} disabled={sending || checkingCoupon}
+              onChange={(event) => { setCouponCode(event.target.value); setCouponError(''); }} /></label>
+            <button type="button" disabled={sending || checkingCoupon || !couponCode.trim()} onClick={() => applyCoupon(couponCode)}>Aplicar</button>
+            {coupon && <p>{coupon.code} · Ahorro {money(subtotal - total)} <button type="button" disabled={sending || checkingCoupon}
+              onClick={() => { request.current = null; setCoupon(null); setCouponCode(''); setCouponError(''); }}>Quitar cupón</button></p>}
+            {couponError && <p role="alert">{couponError}</p>}
+          </div>
+          <div className="kiosk-review-total"><span>Total a pagar</span><strong>{money(total)}</strong></div>
           {error && <p className="alert" role="alert">{error}</p>}
-          <button className="kiosk-primary" disabled={sending || !count}>{sending ? 'Enviando…' : 'Confirmar pedido'}</button>
+          <button className="kiosk-primary" disabled={sending || checkingCoupon || !count || (choosingTable && (!table || (!tableAvailable && !request.current)))}>
+            {sending ? 'Enviando…' : 'Confirmar pedido'}
+          </button>
         </form>
       </div>
     </section>}

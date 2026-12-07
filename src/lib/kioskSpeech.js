@@ -66,7 +66,8 @@ export function captureKioskSpeech({ grammar, onStatus, onResult, onError }) {
   function complete(text) {
     if (stopped) return;
     cancel();
-    onResult(completeRecognition(text));
+    const transcript = completeRecognition(text);
+    onResult(transcript, { unclear: Boolean(text?.trim()) && !transcript });
   }
 
   function fail(error) {

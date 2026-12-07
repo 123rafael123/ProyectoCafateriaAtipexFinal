@@ -1,6 +1,6 @@
 import { dateTime, money } from './format.js';
 
-export async function buildSaleReceipt(sale, items) {
+export async function buildSaleReceipt(sale, items, { demo = false } = {}) {
   if (sale.estado !== 'completada' || !items.length) throw new Error('El recibo requiere una venta completada con artículos.');
   const { Document, Packer, Paragraph, Table, TableCell, TableRow, WidthType, HeadingLevel, AlignmentType } = await import('docx');
   const paragraph = (text, options = {}) => new Paragraph({ text, ...options });
@@ -16,7 +16,7 @@ export async function buildSaleReceipt(sale, items) {
       properties: { page: { size: { width: 12240, height: 15840 }, margin: { top: 1440, bottom: 1440, left: 1440, right: 1440 } } },
       children: [
         paragraph('Atipax Cafetería', { heading: HeadingLevel.TITLE }),
-        paragraph('Recibo de pago', { heading: HeadingLevel.HEADING_1 }),
+        paragraph(demo ? 'Recibo de prueba · Venta ficticia' : 'Recibo de pago', { heading: HeadingLevel.HEADING_1 }),
         paragraph('Venta ' + sale.id),
         paragraph('Fecha ' + dateTime(sale.fecha)),
         paragraph('Medio de pago ' + (method[sale.metodo_pago] || sale.metodo_pago)),
@@ -27,7 +27,7 @@ export async function buildSaleReceipt(sale, items) {
               money(item.precio_unitario), money(item.precio_unitario * item.cantidad)]);
           })],
         }),
-        paragraph('Total pagado ' + money(sale.total), { alignment: AlignmentType.RIGHT, spacing: { before: 220 } }),
+        paragraph((demo ? 'Total simulado ' : 'Total pagado ') + money(sale.total), { alignment: AlignmentType.RIGHT, spacing: { before: 220 } }),
         paragraph('Comprobante interno sin validez fiscal.'),
       ],
     }],
