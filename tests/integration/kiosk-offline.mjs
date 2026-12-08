@@ -68,10 +68,20 @@ try {
   await expect(page.getByText('Sin internet. Tu pedido sigue aqui.', { exact: false })).toBeVisible();
   await expect(page.locator('.kiosk-review-total')).toContainText('Bs 12.00');
   await expect(button('Confirmar pedido')).toBeDisabled();
+  await context.close();
+  context = await launch();
+  await context.setOffline(true);
+  const resumed = await context.newPage();
+  await resumed.goto(kiosk);
+  await expect(resumed.getByRole('heading', { name: 'Tu pedido', exact: true })).toBeVisible();
+  await expect(resumed.getByText('Brownie', { exact: true })).toBeVisible();
+  await expect(resumed.locator('.kiosk-review-total')).toContainText('Bs 12.00');
+  const confirm = resumed.getByRole('button', { name: 'Confirmar pedido' });
+  await expect(confirm).toBeDisabled();
   await context.setOffline(false);
-  await expect(button('Confirmar pedido')).toBeEnabled();
-  assert.equal(await page.evaluate(() => Boolean(navigator.serviceWorker.controller)), true);
-  console.log('Kiosco: reabre el navegador sin internet, conserva la carta y sus fotos y permite preparar el pedido.');
+  await expect(confirm).toBeEnabled();
+  assert.equal(await resumed.evaluate(() => Boolean(navigator.serviceWorker.controller)), true);
+  console.log('Kiosco: conserva la carta y recupera el carrito y el total despues de reiniciar sin internet.');
 } finally {
   await context?.close();
   if (server) await new Promise((resolve) => server.httpServer.close(resolve));

@@ -503,3 +503,30 @@ test('el aviso de pago y el boton quedan juntos en horizontal', async ({ page })
   await expect(page.getByText('Pago en caja', { exact: true })).toBeInViewport();
   await expect(button(page, 'Confirmar pedido')).toBeInViewport({ ratio: 1 });
 });
+
+test('el kiosco reintenta el mismo pedido tras recargar y termina sin dejar un carrito guardado', async ({ page }) => {
+  const submissions = [];
+  await page.route('**/rpc/crear_pedido_kiosco', (route) => {
+    submissions.push(route.request().postDataJSON());
+    return submissions.length === 1
+      ? route.abort('connectionreset')
+      : answer(route, { code: 'QA-RECUPERADO', total: 12 });
+  });
+  await cart(page);
+  await button(page, 'Confirmar pedido').click();
+  await expect(page.getByRole('alert')).toContainText('Tu carrito sigue aqui');
+  await page.reload();
+  await expect(page.locator('.kiosk-review-total')).toContainText('Bs 12.00');
+
+  await button(page, 'Confirmar pedido').click();
+  await expect(page.getByText('QA-RECUPERADO')).toBeVisible();
+  expect(submissions).toHaveLength(2);
+  expect(submissions[1]).toEqual(submissions[0]);
+
+  await page.reload();
+  await expect(page.getByText('QA-RECUPERADO')).toBeVisible();
+  await button(page, 'Terminar').click();
+  await page.reload();
+  await expect(button(page, 'Toca para comenzar')).toBeVisible();
+  expect(submissions).toHaveLength(2);
+});

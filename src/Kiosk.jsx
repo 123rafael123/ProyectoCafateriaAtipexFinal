@@ -5,7 +5,7 @@ import { KioskAttract } from './KioskAttract';
 import { KioskWelcome } from './KioskWelcome';
 import { catalogPhoto } from './lib/catalogPhotos';
 import { Armchair, Banknote, Pencil, ChevronLeft, ChevronDown, TicketPercent } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Check, Coffee, IceCreamCone, Sandwich, CakeSlice, CupSoda, ShoppingBag, Plus, ArrowRight, Utensils } from 'lucide-react';
 import { ProductDetails } from './ProductDetails';
 import { adjustCart, cartLimit, cartTotal, money, normalizeCart } from './lib/format';
@@ -58,6 +58,29 @@ function readStoredMenu() {
   } catch { return []; }
 }
 
+const storedOrderKey = 'atipax-kiosk-order-v1';
+
+function readStoredOrder() {
+  try {
+    const draft = JSON.parse(localStorage.getItem(storedOrderKey));
+    if (!draft || !Array.isArray(draft.cart) || Date.now() >= draft.expiresAt) return null;
+    if (draft.receipt?.code && draft.request) return draft;
+    if (draft.cart.length && ['menu', 'confirmar'].includes(draft.stage)) return draft;
+  } catch { /* Storage can be blocked or contain invalid data. */ }
+  return null;
+}
+
+function storeOrder(draft) {
+  try {
+    if (!draft.cart.length && !draft.receipt) {
+      localStorage.removeItem(storedOrderKey);
+      return;
+    }
+    const expiresAt = Date.now() + (draft.receipt ? 120_000 : 30 * 60_000);
+    localStorage.setItem(storedOrderKey, JSON.stringify({ ...draft, expiresAt }));
+  } catch { /* Keep the current session working if storage is unavailable. */ }
+}
+
 async function prepareOfflineKiosk(products) {
   if (!import.meta.env.PROD || publicDemo || !('serviceWorker' in navigator)) return;
   try {
@@ -72,23 +95,24 @@ async function prepareOfflineKiosk(products) {
 }
 
 export function Kiosk() {
+  const [savedOrder] = useState(readStoredOrder);
   const [products, setProducts] = useState(readStoredMenu);
   const [promotions, setPromotions] = useState([]);
-  const [coupon, setCoupon] = useState(null);
-  const [couponCode, setCouponCode] = useState('');
+  const [coupon, setCoupon] = useState(savedOrder?.coupon ?? null);
+  const [couponCode, setCouponCode] = useState(savedOrder?.coupon?.code ?? '');
   const [couponError, setCouponError] = useState('');
   const [checkingCoupon, setCheckingCoupon] = useState(false);
   const speakingReceipt = useRef(false);
   const couponVersion = useRef(0);
-  const [stage, setStage] = useState('videos');
+  const [stage, setStage] = useState(savedOrder?.stage ?? 'videos');
   const [category, setCategory] = useState('Todo');
-  const [mode, setMode] = useState('recoger');
-  const [table, setTable] = useState(null);
+  const [mode, setMode] = useState(savedOrder?.mode ?? 'recoger');
+  const [table, setTable] = useState(savedOrder?.table ?? null);
   const [tableStatus, setTableStatus] = useState(null);
   const [tableRefresh, setTableRefresh] = useState(0);
-  const [cart, setCart] = useState([]);
+  const [cart, setCart] = useState(savedOrder?.cart ?? []);
   const [detail, setDetail] = useState(null);
-  const [receipt, setReceipt] = useState(null);
+  const [receipt, setReceipt] = useState(savedOrder?.receipt ?? null);
   const [paymentStatus, setPaymentStatus] = useState('pendiente');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
@@ -98,11 +122,15 @@ export function Kiosk() {
   const [idle, setIdle] = useState(false);
   const [voiceTarget, setVoiceTarget] = useState(null);
   const registerActivity = useRef(null);
-  const request = useRef(null);
+  const request = useRef(savedOrder?.request ?? null);
   const busy = useRef(false);
   const menuRequest = useRef(0);
   const menuHeading = useRef(null);
   const checkoutHeading = useRef(null);
+
+  useLayoutEffect(() => {
+    storeOrder({ stage, cart, mode, table, coupon, receipt, request: request.current });
+  }, [stage, cart, mode, table, coupon, receipt]);
 
   useEffect(() => {
     if (stage === 'menu' && !loading) menuHeading.current?.focus();
@@ -175,6 +203,7 @@ export function Kiosk() {
     setCoupon(null); setCouponCode(''); setCouponError(''); setCheckingCoupon(false);
     setStage(nextStage); setCart([]); setDetail(null); setReceipt(null); setVoiceTarget(null);
     setCategory('Todo'); setTable(null); setTableStatus(null); setPaymentStatus('pendiente'); setError(''); setIdle(false); request.current = null;
+    storeOrder({ cart: [] });
   };
   useEffect(() => {
     if (stage === 'videos' || sending) return;
@@ -337,6 +366,7 @@ export function Kiosk() {
         const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
         request.current = [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join('-');
       }
+      storeOrder({ stage: 'confirmar', cart, mode, table, coupon, request: request.current });
       const result = await unwrap(supabase.rpc(coupon ? 'web_crear_kiosco_con_cupon' : 'crear_pedido_kiosco', {
         p_tipo_entrega: mode, p_mesa: mode === 'mesa' ? table : null,
         p_items: normalizeCart(cart), p_solicitud: request.current,
@@ -344,6 +374,7 @@ export function Kiosk() {
       }), null);
       if (!result?.code) throw new Error('No recibimos el número de pedido. Intenta otra vez.');
       speakingReceipt.current = voice;
+      storeOrder({ stage: 'listo', cart: [], mode, table, coupon, receipt: result, request: request.current });
       setReceipt(result); setCart([]); setStage('listo');
       return true;
     } catch (failure) {
