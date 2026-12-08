@@ -181,8 +181,10 @@ test('la portada carga su foto y filtra la carta desde el acceso de postres en m
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
   const hero = page.locator('.atipax-hero');
-  await expect(hero.getByRole('heading', { level: 1 })).toContainText('Una pausa dulce.');
+  await expect(hero.getByRole('heading', { level: 1 })).toContainText('Café para volar.');
   await expect.poll(() => hero.locator('img').first().evaluate((image) => image.naturalWidth)).toBeGreaterThan(0);
+  const heroPhoto = await hero.locator('img').boundingBox();
+  expect(heroPhoto.width / heroPhoto.height).toBeCloseTo(4 / 3);
   const menu = page.locator('#menu');
   await expect(menu.getByRole('button', { name: 'Postres', exact: true })).toBeVisible();
   await page.getByRole('navigation', { name: 'Categorías de la carta' }).getByRole('link', { name: 'Postres' }).click();
@@ -220,7 +222,7 @@ test('la portada muestra fotos del combo y agrega ambos productos juntos', async
   ]));
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
-  await page.getByRole('link', { name: 'Ver promos y combos' }).click();
+  await page.getByRole('navigation', {name:'Navegación principal'}).getByRole('link', {name:'Promos y combos'}).click();
   const combo = page.getByRole('article', { name: 'Pausa dulce' });
   await expect(combo.getByRole('img')).toHaveCount(2);
   const promo = page.locator('.atipax-promo').filter({ hasText: 'Pausa Atipax' });

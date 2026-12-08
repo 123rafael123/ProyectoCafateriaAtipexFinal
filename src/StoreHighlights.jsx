@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowDownRight, ArrowLeft, ArrowRight, Banknote, Coffee, GlassWater, MapPin, ShoppingBag, IceCreamCone, Play, Plus, Sandwich, SlidersHorizontal, Snowflake, TicketPercent, X } from 'lucide-react';
+import { ArrowDownRight, ArrowLeft, ArrowRight, Banknote, Coffee, MapPin, ShoppingBag, Play, Plus, SlidersHorizontal, TicketPercent, X } from 'lucide-react';
 import { assetPath, sitePath } from './lib/sitePaths.js';
 import { cartLimit, money } from './lib/format';
 import { configuredProduct, initialProductExtras, productOptionGroups } from './lib/productOptions';
@@ -13,34 +13,34 @@ const pairings = [
 ];
 
 const shortcuts = [
-  ['Cafés', Coffee, '/assets/atipax-capuchino.jpg'],
-  ['Emparedados', Sandwich, '/assets/productos/pollo-pesto.jpg'],
-  ['Batidos', GlassWater, '/assets/productos/batido-frutilla.jpg'],
-  ['Postres', IceCreamCone, '/assets/productos/tiramisu.jpg'],
-  ['Bebidas frías', Snowflake, '/assets/productos/cold-brew.jpg'],
-  ['Helados', IceCreamCone, '/assets/productos/copa-chocolate.jpg'],
+  ['Cafés', '/assets/atipax-capuchino.jpg'],
+  ['Emparedados', '/assets/productos/pollo-pesto.jpg'],
+  ['Batidos', '/assets/productos/batido-frutilla.jpg'],
+  ['Postres', '/assets/productos/tiramisu.jpg'],
+  ['Bebidas frías', '/assets/productos/cold-brew.jpg'],
+  ['Helados', '/assets/productos/copa-chocolate.jpg'],
 ];
 
 export function StoreHero({ featured, addCombo, onCategory }) {
-  return <section className="atipax-hero">
+  return <section className="atipax-hero" aria-labelledby="atipax-hero-title">
     <div className="atipax-hero-copy">
-      <span className="atipax-hero-location">Atipax Cafetería <i /> Cochabamba</span>
-      <h1>Una pausa <em>dulce.</em></h1>
-      <p>Capuchino cremoso y brownie de chocolate, juntos en el combo de la casa.</p>
-      <div className="atipax-hero-actions">
-        {featured?.available
-          ? <button className="primary-button" type="button" onClick={() => addCombo(featured.title, featured.defaults)}>
-            <Plus aria-hidden="true" /> Agregar {featured.title} · {money(featured.total)}
-          </button>
-          : <a className="primary-button" href="#menu" onClick={() => onCategory('Todos')}>Explorar la carta <ArrowDownRight aria-hidden="true" /></a>}
-        <a className="atipax-hero-link" href="#promos">Ver promos y combos <ArrowRight aria-hidden="true" /></a>
-      </div>
+      <span className="atipax-hero-location"><MapPin aria-hidden="true" /> Cochabamba</span>
+      <h1 id="atipax-hero-title">Café para <em>volar.</em></h1>
+      <p>Elige un café, un postre o algo salado y recoge tu pedido en Atipax.</p>
     </div>
     <figure className="atipax-hero-photo">
       <img src={sitePath('/assets/pausa-dulce.jpg')} alt="Capuchino y brownie servidos juntos en vajilla azul"
         width="1448" height="1086" fetchPriority="high" />
-      <figcaption><Coffee aria-hidden="true" /><span>Capuchino y brownie</span></figcaption>
+      <figcaption><span><strong>{featured?.title || 'Capuchino y brownie'}</strong>{featured && <small>Capuchino y brownie</small>}</span></figcaption>
     </figure>
+    <div className="atipax-hero-actions">
+      <a className="primary-button" href="#menu" onClick={() => onCategory('Todos')}>Explorar la carta <ArrowDownRight aria-hidden="true" /></a>
+      {featured?.available
+        ? <button className="secondary-button" type="button" onClick={() => addCombo(featured.title, featured.defaults)}>
+          <Plus aria-hidden="true" /> Agregar {featured.title} · {money(featured.total)}
+        </button>
+        : <a className="secondary-button" href="#promos">Ver combos <ArrowRight aria-hidden="true" /></a>}
+    </div>
   </section>;
 }
 
@@ -53,9 +53,9 @@ export function StoreCategories({ categories, onCategory }) {
       <a href="#menu" onClick={() => onCategory('Todos')}>Ver todo <ArrowRight aria-hidden="true" /></a>
     </header>
     <nav className="atipax-shortcuts" aria-label="Categorías de la carta">
-      {links.map(([name, Icon, photo]) => <a key={name} href="#menu" onClick={() => onCategory(name)}>
+      {links.map(([name, photo]) => <a key={name} href="#menu" onClick={() => onCategory(name)}>
         <img src={sitePath(photo)} alt="" decoding="async" />
-        <span><Icon aria-hidden="true" /> {name} <ArrowRight aria-hidden="true" /></span>
+        <span>{name}<ArrowRight aria-hidden="true" /></span>
       </a>)}
     </nav>
   </section>;

@@ -261,7 +261,7 @@ function Storefront({ go }) {
   return <div className="site-shell">
     {publicDemo && <p role="note" className="status-card">Demostración de Atipax · Los pedidos y pagos reales están deshabilitados. <a href={sitePath('/kiosco/')}>Abrir kiosco</a></p>}
     <header className="site-header">
-      <Brand onClick={() => go('/')} />
+      <Brand storefront onClick={() => go('/')} />
       <nav aria-label="Navegación principal">
         <a href="#menu" onClick={() => selectCategory('Todos')}>Menú</a>
         <a href="#promos">Promos y combos</a>
@@ -318,7 +318,7 @@ function Storefront({ go }) {
     <section id="nosotros" className="story-section"><img src={sitePath('/assets/ambiente.jpg')} alt="Ambiente interior de Atipax Cafetería" /><div><span className="eyebrow">NUESTRA CASA</span><h2>Los mejores momentos no tienen prisa.</h2><p>En Atipax creemos que un buen café cambia el ritmo del día. Ven por tu favorito, quédate por el momento.</p><div className="facts"><span>{STORE.hours}</span><span>{STORE.address}</span></div></div></section>
     <section id="ubicacion" className="content-section location"><div><SectionTitle eyebrow="TE ESPERAMOS" title="Encuéntranos" /><p>{STORE.address}{STORE.hours && ` · ${STORE.hours}`}</p>{STORE.phone && <a className="secondary-button" href={`https://wa.me/${STORE.phone}`} target="_blank" rel="noreferrer">Escribir por WhatsApp</a>}</div><div className="map-card"><MapPin /><b>{STORE.name}</b><span>{STORE.address}</span></div></section>
     <section className="content-section reviews"><SectionTitle eyebrow="VOCES DE NUESTRA COMUNIDAD" title="Lo que dicen nuestros clientes" /><div className="review-grid">{reviews.map((review) => <article key={review.id}><div className="stars">{'★'.repeat(review.puntuacion)}</div><p>“{review.comentario}”</p><b>{review.nombre_publico}</b></article>)}<ReviewForm notify={setNotice} /></div></section>
-  </main><footer><Brand /><span>© 2026 Atipax Cafetería</span><a href={sitePath('/login')} onClick={(event) => { event.preventDefault(); go('/login'); }}>Acceso del equipo</a></footer>
+  </main><footer><Brand storefront onClick={() => go('/')} /><span>© 2026 Atipax Cafetería</span><a href={sitePath('/login')} onClick={(event) => { event.preventDefault(); go('/login'); }}>Acceso del equipo</a></footer>
     {detail && <ProductDetails key={detail.id} product={detail} editing={editingLine} combo={combo} remaining={cartLimit(detail) - inCart(detail.id) + (editingLine?.cantidad || 0)}
       companion={companion} showCompanion={setDetail} close={closeDetail} add={saveDetail} />}
     {lastOrder?.code && <section className="last-order" aria-label="Último pedido registrado">
@@ -1029,7 +1029,7 @@ function DataTable({ rows, fields, action }) { return rows?.length ? <div classN
 function Panel({ title, subtitle, action, children }) { return <section className="panel"><header><div><h2>{title}</h2>{subtitle && <p>{subtitle}</p>}</div>{action}</header>{children}</section>; }
 function Metric({ label, value, warning }) { return <article className={`metric ${warning ? 'warning' : ''}`}><span>{label}</span><b>{value}</b></article>; }
 function SectionTitle({ eyebrow, title }) { return <div className="section-title"><span className="eyebrow">{eyebrow}</span><h2>{title}</h2></div>; }
-function Brand({ onClick }) { return <button className="brand" onClick={onClick}><img src={sitePath('/assets/atipax-mark.png')} alt="" /><span>ATIPAX<small>CAFETERÍA</small></span></button>; }
+function Brand({ onClick, storefront = false }) { return <button className="brand" onClick={onClick}><img src={sitePath(storefront ? '/assets/atipax-logo.png' : '/assets/atipax-mark.png')} alt="" /><span>ATIPAX<small>CAFETERÍA</small></span></button>; }
 function Empty({ icon: Icon, text }) { return <div className="empty"><Icon /><p>{text}</p></div>; }
 function Alert({ text }) { return <div className="alert" role="alert">{text}</div>; }
 function Toast({ text, close }) { useEffect(() => { const id = setTimeout(close, 4500); return () => clearTimeout(id); }, [text]); return <div className="toast" role="status"><Check />{text}<button onClick={close}><X /></button></div>; }
