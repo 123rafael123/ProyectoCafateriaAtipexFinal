@@ -22,18 +22,50 @@ const shortcuts = [
   ['Helados', '/assets/productos/copa-chocolate.jpg'],
 ];
 
-export function StoreHero({ featured, addCombo, onCategory }) {
+export function StoreHero({ combos, addCombo, onCategory }) {
+  const [selected, setSelected] = useState(0);
+  const touchStart = useRef(null);
+  const slides = [...combos.filter(({ featured }) => featured), ...combos.filter(({ featured }) => !featured)].slice(0, 3);
+  const current = Math.min(selected, Math.max(0, slides.length - 1));
+  const featured = slides[current];
+  const move = (direction) => setSelected((current + direction + slides.length) % slides.length);
+  const onSwipeEnd = (event) => {
+    if (!touchStart.current) return;
+    const { clientX, clientY } = event.changedTouches[0];
+    const dx = clientX - touchStart.current.clientX;
+    const dy = clientY - touchStart.current.clientY;
+    touchStart.current = null;
+    if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.35) move(dx > 0 ? -1 : 1);
+  };
   return <section className="atipax-hero" aria-labelledby="atipax-hero-title">
     <div className="atipax-hero-copy">
       <span className="atipax-hero-location"><MapPin aria-hidden="true" /> Cochabamba</span>
       <h1 id="atipax-hero-title">Cafe para <em>volar.</em></h1>
       <p>Elige un cafe, un postre o algo salado y recoge tu pedido en Atipax.</p>
     </div>
-    <figure className="atipax-hero-photo">
-      <img src={sitePath('/assets/pausa-dulce.jpg')} alt="Capuchino y brownie servidos juntos en vajilla azul"
-        width="1448" height="1086" fetchPriority="high" />
-      <figcaption><span><strong>{featured?.title || 'Capuchino y brownie'}</strong>{featured && <small>Capuchino y brownie</small>}</span></figcaption>
-    </figure>
+    <div className="atipax-hero-photo" role="group" aria-label="Combos destacados">
+      <figure className="atipax-hero-slide" key={featured?.id || featured?.title || 'default'}
+        onTouchStart={slides.length > 1 ? (event) => { touchStart.current = event.touches[0]; } : undefined}
+        onTouchEnd={slides.length > 1 ? onSwipeEnd : undefined}
+        onTouchCancel={() => { touchStart.current = null; }}>
+        {!featured || featured.featured
+          ? <img src={sitePath('/assets/pausa-dulce.jpg')} alt="Capuchino y brownie servidos juntos en vajilla azul"
+              width="1448" height="1086" fetchPriority="high" />
+          : <div className="atipax-hero-pair">
+              {featured.entries.map(({ id, nombre, imagen_url }) => <img key={id}
+                src={imagen_url || sitePath('/assets/carta-portada.jpg')} alt={withoutAccents(nombre)} />)}
+            </div>}
+        <figcaption><span>
+          <strong>{withoutAccents(featured?.title || 'Capuchino y brownie')}</strong>
+          {featured && <small>{featured.entries.map(({ nombre }) => withoutAccents(nombre)).join(' + ')}</small>}
+        </span></figcaption>
+      </figure>
+      {slides.length > 1 && <div className="atipax-hero-slider" aria-label="Cambiar combo">
+        <button type="button" aria-label="Combo anterior" onClick={() => move(-1)}><ArrowLeft aria-hidden="true" /></button>
+        <span role="status">{current + 1} / {slides.length}</span>
+        <button type="button" aria-label="Siguiente combo" onClick={() => move(1)}><ArrowRight aria-hidden="true" /></button>
+      </div>}
+    </div>
     <div className="atipax-hero-actions">
       <a className="primary-button" href="#menu" onClick={() => onCategory('Todos')}>Explorar la carta <ArrowDownRight aria-hidden="true" /></a>
       {featured?.available

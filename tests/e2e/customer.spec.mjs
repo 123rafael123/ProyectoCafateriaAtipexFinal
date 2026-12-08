@@ -350,3 +350,20 @@ test('las tarjetas, la ficha y el carrito animan sus cambios con movimiento habi
   await page.emulateMedia({ reducedMotion:'reduce' });
   await expect(drawer.locator('.order-cart__form')).toHaveCSS('animation-name','none');
 });
+
+test('el combo de portada cambia con las flechas y agrega la seleccion', async ({ page }) => {
+  await page.route('**/rest/v1/productos?*', (route) => answer(route, [
+    ...products,
+    { id: 'cap', nombre: 'Capuchino', precio: 16, stock: 10, categoria_id: 'cafes' },
+    { id: 'tiramisu', nombre: 'Tiramisú en vaso', precio: 23, stock: 6, categoria_id: 'postres' },
+  ]));
+  await page.setViewportSize({ width:390,height:844 });
+  await page.goto('/');
+  const hero = page.locator('.atipax-hero');
+  await hero.getByRole('button', { name:'Siguiente combo' }).click();
+  await expect(hero.getByRole('status')).toHaveText('2 / 2');
+  await hero.getByRole('button', { name:/Agregar Tarde italiana/ }).click();
+  const cart = page.getByRole('dialog');
+  await expect(cart.getByText('Espresso', { exact:true })).toBeVisible();
+  await expect(cart.getByText('Tiramisu en vaso', { exact:true })).toBeVisible();
+});

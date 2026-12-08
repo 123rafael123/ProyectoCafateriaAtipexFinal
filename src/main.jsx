@@ -286,7 +286,7 @@ function Storefront({ go }) {
       </div>
     </header>
     <main ref={storeMain}>
-    <StoreHero featured={combos.find(({ featured }) => featured)} addCombo={addCombo} onCategory={selectCategory} />
+    <StoreHero combos={combos} addCombo={addCombo} onCategory={selectCategory} />
     <StoreCategories categories={categories} onCategory={selectCategory} />
     <StoreOffers promotions={promos} combos={combos} addCombo={addCombo} loading={loading}
       startCombo={(title, entries) => { setCombo({ title, products: entries, selected: [] }); setDetail(entries[0]); }} />
