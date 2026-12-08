@@ -17,6 +17,7 @@ export function OrderCart({ open, items, ready, demo = false, suggestions = [], 
   const headingRef = useRef(null);
   const bodyRef = useRef(null);
   const submitting = useRef(false);
+  const pendingOrder = useRef(null);
   const [step, setStep] = useState('cart');
   const [details, setDetails] = useState(emptyDetails);
   const [receipt, setReceipt] = useState(null);
@@ -77,16 +78,21 @@ export function OrderCart({ open, items, ready, demo = false, suggestions = [], 
           ? `Mesa #${Number(details.mesa)}\n${details.notas.trim()}` : details.notas.trim(),
         p_items: normalizeCart(items),
       };
-      const response = await supabase.rpc('crear_pedido_web_seguible', payload);
-      // An older deployment can still receive orders while its schema is being upgraded.
-      const result = response.error?.code === 'PGRST202'
-        ? { code: await unwrap(supabase.rpc('crear_pedido_web', payload), null) }
-        : await unwrap(response, null);
-      if (!result?.code) throw new Error('No recibimos el código de confirmación.');
-      setReceipt({ ...result, total, delivery: details.tipo_entrega });
+      const signature = JSON.stringify(payload);
+      if (pendingOrder.current?.signature !== signature) {
+        const key = Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join('');
+        pendingOrder.current = { signature, key };
+      }
+      const result = await unwrap(supabase.rpc('web_enviar_pedido_carta', {
+        ...payload, p_solicitud: pendingOrder.current.key,
+      }), null);
+      if (!result?.code || !result.token) throw new Error('No recibimos la confirmación. Intenta de nuevo.');
+      const confirmed = { ...result, total: Number(result.total ?? total) };
+      pendingOrder.current = null;
+      setReceipt({ ...confirmed, delivery: details.tipo_entrega });
       setDetails(emptyDetails);
       setStep('done');
-      onOrderPlaced({ ...result, total });
+      onOrderPlaced(confirmed);
     } catch (requestError) {
       setError(requestError.message || 'No pudimos enviar tu pedido. Vuelve a intentarlo.');
     } finally {

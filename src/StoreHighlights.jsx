@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowDownRight, ArrowLeft, ArrowRight, Coffee, GlassWater, IceCreamCone, Play, Plus, Sandwich, SlidersHorizontal, TicketPercent } from 'lucide-react';
+import { ArrowDownRight, ArrowLeft, ArrowRight, Banknote, Coffee, GlassWater, MapPin, ShoppingBag, IceCreamCone, Play, Plus, Sandwich, SlidersHorizontal, TicketPercent } from 'lucide-react';
 import { assetPath, sitePath } from './lib/sitePaths.js';
 import { cartLimit, money } from './lib/format';
 import { configuredProduct, initialProductExtras, productOptionGroups } from './lib/productOptions';
@@ -54,6 +54,28 @@ export function StoreCategories({ categories, onCategory }) {
         <span><Icon aria-hidden="true" /> {name} <ArrowRight aria-hidden="true" /></span>
       </a>)}
     </nav>
+  </section>;
+}
+
+const pickupGuide = [
+  { Icon: ShoppingBag, title: 'Arma tu pedido', detail: 'Elige lo que te gusta y personaliza tus productos.' },
+  { Icon: MapPin, title: 'Recógelo en Atipax', detail: 'Sigue el estado de tu pedido con el enlace o el QR.' },
+  { Icon: Banknote, title: 'Paga en caja', detail: 'Al recoger, muestra tu código y paga en efectivo.' },
+];
+
+export function StorePickupGuide({ address }) {
+  return <section className="content-section atipax-pickup" aria-labelledby="store-pickup-title">
+    <div className="atipax-pickup-photo">
+      <img src={sitePath('/assets/carta-emparedado.jpg')} alt="Emparedado tostado de la carta" loading="lazy" decoding="async" />
+    </div>
+    <div className="atipax-pickup-copy">
+      <h2 id="store-pickup-title">Pide en línea. Recoge en Atipax.</h2>
+      <ul>{pickupGuide.map(({ Icon, title, detail }) => <li key={title}>
+        <span className="atipax-pickup-icon"><Icon aria-hidden="true" /></span>
+        <div><h3>{title}</h3><p>{detail}</p></div>
+      </li>)}</ul>
+      <a href="#ubicacion">{address} <ArrowRight aria-hidden="true" /></a>
+    </div>
   </section>;
 }
 

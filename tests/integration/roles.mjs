@@ -314,10 +314,14 @@ try {
   });
 
   await check('El QR de seguimiento expone solo el estado y la venta en efectivo conserva el detalle', async () => {
-    const [{ result }] = await rows(
-      "select crear_pedido_web_seguible('Cliente ficticio','00000000','recoger','Prueba de integración',$1) result",
-      [JSON.stringify([{ producto_id: product.id, cantidad: 1 }])],
+    const submit = () => rows(
+      "select web_enviar_pedido_carta('Cliente ficticio','00000000','recoger','Prueba de integración',$1,$2) result",
+      [JSON.stringify([{ producto_id: product.id, cantidad: 1 }]), '40200000-0000-4000-8000-000000000001'],
     );
+    const [{ result }] = await submit();
+    assert.equal(Number(result.total), Number(product.precio));
+    assert.deepEqual(await submit(), [{ result }]);
+    await assert.rejects(rows('select * from solicitudes_carta_web'), /permission denied/);
     const track = async () => (await rows('select consultar_pedido_web($1) as result', [result.token]))[0].result;
     assert.deepEqual(await track(), {code:result.code, estado:'recibido', total:Number(product.precio), entrega:'recoger'});
     await assume(1);

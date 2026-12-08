@@ -1,4 +1,4 @@
-name: Demo web Atipax
+name: Web oficial de Atipax
 on:
   push:
     branches: [main]
@@ -14,7 +14,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  demo:
+  storefront:
     runs-on: ubuntu-latest
     environment:
       name: github-pages
@@ -28,18 +28,22 @@ jobs:
       - uses: actions/configure-pages@v5
         id: pages
       - run: npm ci
-      - name: Build demo
+      - name: Compilar la web oficial
         env:
           BASE_PATH: ${{ steps.pages.outputs.base_path }}
-          VITE_PUBLIC_DEMO: 'true'
+          VITE_STORE_WHATSAPP: ${{ vars.VITE_STORE_WHATSAPP }}
+          VITE_STORE_ADDRESS: ${{ vars.VITE_STORE_ADDRESS }}
+          VITE_STORE_HOURS: ${{ vars.VITE_STORE_HOURS }}
+          VITE_STORE_DELIVERY: recoger
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
         run: |
           test -n "$VITE_SUPABASE_URL" && test -n "$VITE_SUPABASE_ANON_KEY" || exit 1
           npm run build -- --base="${BASE_PATH%/}/"
-          mkdir -p dist/kiosco dist/pedido
-          cp dist/index.html dist/kiosco/index.html
-          cp dist/index.html dist/pedido/index.html
+          for route in kiosco pedido turnos login activar-cuenta admin/resumen vendedor/resumen mesero/resumen delivery/resumen; do
+            mkdir -p "dist/$route"
+            cp dist/index.html "dist/$route/index.html"
+          done
           cp dist/index.html dist/404.html
       - uses: actions/upload-pages-artifact@v4
         with:

@@ -3,7 +3,7 @@ import { SaleReceipt } from './SaleReceipt';
 import { SalesReport } from './SalesReport';
 import { DeliveryDispatch, StaffMobile } from './StaffMobile';
 import { catalogPhoto } from './lib/catalogPhotos';
-import { storeCombos, StoreCategories, StoreFilms, StoreHero, StoreHighlights, StoreOffers } from './StoreHighlights';
+import { storeCombos, StoreCategories, StoreFilms, StoreHero, StoreHighlights, StoreOffers, StorePickupGuide } from './StoreHighlights';
 import { Pickup } from './Pickup';
 import { AdminCashSummary, OrderPayment } from './AdminCash';
 import { Kiosk } from './Kiosk';
@@ -299,6 +299,7 @@ function Storefront({ go }) {
             : <Empty icon={Coffee} text="No encontramos productos con ese filtro." />}
       </>}
     </section>
+    {!publicDemo && <StorePickupGuide address={STORE.address} />}
     <StoreFilms />
     <section id="nosotros" className="story-section"><img src={sitePath('/assets/ambiente.jpg')} alt="Ambiente interior de Atipax Cafetería" /><div><span className="eyebrow">NUESTRA CASA</span><h2>Los mejores momentos no tienen prisa.</h2><p>En Atipax creemos que un buen café cambia el ritmo del día. Ven por tu favorito, quédate por el momento.</p><div className="facts"><span>{STORE.hours}</span><span>{STORE.address}</span></div></div></section>
     <section id="ubicacion" className="content-section location"><div><SectionTitle eyebrow="TE ESPERAMOS" title="Encuéntranos" /><p>{STORE.address}{STORE.hours && ` · ${STORE.hours}`}</p>{STORE.phone && <a className="secondary-button" href={`https://wa.me/${STORE.phone}`} target="_blank" rel="noreferrer">Escribir por WhatsApp</a>}</div><div className="map-card"><MapPin /><b>{STORE.name}</b><span>{STORE.address}</span></div></section>
@@ -961,7 +962,7 @@ function Promotions({ userId, notify }) {
       </form>
     </Panel>
     <Panel title="Promociones">
-      <p>Ejemplos para probar. Activa <strong>DEMOCAFE10</strong> (10 %) o <strong>DEMOBATIDO15</strong> (15 %), abre el kiosco y aplícalo al pedido. Se aplica un cupón al total de productos.</p>
+      <p>Las promociones activas aparecen en la carta. Puedes usar los códigos vigentes en el kiosco.</p>
       <DataTable rows={rows.map((row) => ({ ...row, estado: !row.activo ? 'Archivada'
         : row.termina_en && Date.parse(row.termina_en) < Date.now() ? 'Vencida' : 'Activa' }))}
         fields={['titulo','codigo','descuento','estado']} action={(row) => <>

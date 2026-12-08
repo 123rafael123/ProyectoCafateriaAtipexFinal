@@ -267,7 +267,13 @@ test('la carta móvil guarda favoritos al recargar y busca aunque falten tildes'
 
 test('el pedido web muestra un QR y un enlace privado para seguirlo', async ({ page }) => {
   const token = '10000000-0000-4000-8000-000000000001';
-  await page.route('**/rest/v1/rpc/crear_pedido_web_seguible', (route) => answer(route, { code: 'QA-WEB', token }));
+  const requests = [];
+  await page.route('**/rest/v1/rpc/web_enviar_pedido_carta', (route) => {
+    requests.push(route.request().postDataJSON().p_solicitud);
+    return requests.length === 1
+      ? route.fulfill({ status: 400, json: { message: 'Error de conexión de prueba' } })
+      : answer(route, { code: 'QA-WEB', token, total: 13 });
+  });
   await page.route('**/rest/v1/rpc/consultar_pedido_web', (route) => {
     expect(route.request().postDataJSON()).toEqual({p_token: token});
     return answer(route, { code:'QA-WEB', estado:'preparando', entrega:'recoger', total:12 });
@@ -279,6 +285,11 @@ test('el pedido web muestra un QR y un enlace privado para seguirlo', async ({ p
   await page.getByLabel('Nombre', {exact:true}).fill('Cliente de prueba');
   await page.getByLabel('Teléfono', {exact:true}).fill('00000000');
   await button(page, 'Confirmar pedido').click();
+  await expect(page.getByRole('alert')).toHaveText('Error de conexión de prueba');
+  await button(page, 'Confirmar pedido').click();
+  await expect(page.getByRole('dialog').getByText('Bs 13.00')).toBeVisible();
+  expect(requests[0]).toMatch(/^[a-f0-9]{32}$/);
+  expect(requests[1]).toBe(requests[0]);
   await expect(page.getByRole('img', {name:/Escanea este QR/})).toHaveAttribute('src', /^data:image\/png/);
   await page.getByRole('dialog').getByRole('link', {name:'Seguir mi pedido'}).click();
   await expect(page.getByRole('heading', {name:'Estado de tu pedido'})).toBeVisible();
