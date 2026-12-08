@@ -1,3 +1,4 @@
+import { withoutAccents } from './lib/displayText.js';
 import { OrderTrackingQr } from './OrderTrackingQr.jsx';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowRight, Armchair, Check, Coffee, Minus, Plus, ShoppingBag, Trash2, X } from 'lucide-react';
@@ -61,10 +62,10 @@ export function OrderCart({ open, items, ready, demo = false, suggestions = [], 
   const submit = async (event) => {
     event.preventDefault();
     if (submitting.current || !items.length || !ready) return;
-    if (!modes.some(([id]) => id === details.tipo_entrega)) return setError('No hay una modalidad de atención disponible.');
-    if (!supabase) return setError('Supabase no está configurado.');
+    if (!modes.some(([id]) => id === details.tipo_entrega)) return setError('No hay una modalidad de atencion disponible.');
+    if (!supabase) return setError('Supabase no esta configurado.');
     if (details.nombre.trim().length < 2) return setError('Escribe tu nombre.');
-    if (details.telefono.replace(/\D/g, '').length < 6) return setError('Escribe un teléfono válido.');
+    if (details.telefono.replace(/\D/g, '').length < 6) return setError('Escribe un telefono valido.');
 
     submitting.current = true;
     setSending(true);
@@ -86,7 +87,7 @@ export function OrderCart({ open, items, ready, demo = false, suggestions = [], 
       const result = await unwrap(supabase.rpc('web_enviar_pedido_carta', {
         ...payload, p_solicitud: pendingOrder.current.key,
       }), null);
-      if (!result?.code || !result.token) throw new Error('No recibimos la confirmación. Intenta de nuevo.');
+      if (!result?.code || !result.token) throw new Error('No recibimos la confirmacion. Intenta de nuevo.');
       const confirmed = { ...result, total: Number(result.total ?? total) };
       pendingOrder.current = null;
       setReceipt({ ...confirmed, delivery: details.tipo_entrega });
@@ -134,15 +135,15 @@ export function OrderCart({ open, items, ready, demo = false, suggestions = [], 
             <h3>Para acompañar</h3>
             <div>{suggestions.map((product) => <button type="button" key={product.id} onClick={() => onSuggest(product)}>
               {product.imagen_url && <img src={product.imagen_url} alt="" loading="lazy" />}
-              <span>{product.nombre}<small>{money(product.precio)}</small></span><Plus aria-hidden="true" />
+              <span>{withoutAccents(product.nombre)}<small>{money(product.precio)}</small></span><Plus aria-hidden="true" />
             </button>)}</div>
           </section>}</>
         ) : (
           <div className="order-cart__empty">
             <span><Coffee aria-hidden="true" /></span>
-            <h3>Tu pedido está vacío</h3>
-            <p>Elige un café o un postre del menú.</p>
-            <button className="order-cart__primary" type="button" onClick={browse}>Explorar el menú</button>
+            <h3>Tu pedido esta vacio</h3>
+            <p>Elige un cafe o un postre del menu.</p>
+            <button className="order-cart__primary" type="button" onClick={browse}>Explorar el menu</button>
           </div>
         ))}
 
@@ -150,15 +151,15 @@ export function OrderCart({ open, items, ready, demo = false, suggestions = [], 
           <span><ShoppingBag aria-hidden="true" /></span>
           <p>Esta es la vista previa de tu pedido en la demo.</p>
           <ul className="order-cart__preview-list">
-            {items.map((item) => <li key={item.lineId || item.id}>{item.cantidad} × {item.nombre}</li>)}
+            {items.map((item) => <li key={item.lineId || item.id}>{item.cantidad} × {withoutAccents(item.nombre)}</li>)}
           </ul>
           <OrderTrackingQr demo />
         </div>}
 
         {step === 'details' && <form id="order-cart-form" className="order-cart__form" onSubmit={submit}>
           <fieldset disabled={sending}>
-            <legend>¿Dónde vas a disfrutar tu pedido?</legend>
-            <p>Pago en efectivo al presentar tu código en caja.</p>
+            <legend>¿Donde vas a disfrutar tu pedido?</legend>
+            <p>Pago en efectivo al presentar tu codigo en caja.</p>
             <div className="order-cart__delivery">
               {modes.map(([id, label]) => {
                 const Icon = id === 'mesa' ? Armchair : ShoppingBag;
@@ -168,24 +169,24 @@ export function OrderCart({ open, items, ready, demo = false, suggestions = [], 
             </div>
             <label>Nombre<input name="nombre" value={details.nombre} onChange={edit}
               autoComplete="name" required minLength={2} maxLength={100} /></label>
-            <label>Teléfono<input name="telefono" type="tel" value={details.telefono} onChange={edit}
+            <label>Telefono<input name="telefono" type="tel" value={details.telefono} onChange={edit}
               autoComplete="tel" required minLength={6} maxLength={30} /></label>
-            {details.tipo_entrega === 'mesa' && <label>Número de mesa
+            {details.tipo_entrega === 'mesa' && <label>Numero de mesa
               <input name="mesa" type="number" inputMode="numeric" min="1" max="999" step="1"
-                value={details.mesa} onChange={edit} placeholder="Si ya estás en una mesa" />
+                value={details.mesa} onChange={edit} placeholder="Si ya estas en una mesa" />
             </label>}
             <label>Indicaciones <span className="order-cart__optional">(opcional)</span>
               <textarea name="notas" value={details.notas} onChange={edit} maxLength={300}
                 placeholder={details.tipo_entrega === 'mesa' ? 'Preferencias del pedido' : 'Hora aproximada o preferencias'} />
             </label>
           </fieldset>
-          {error && <p className="alert" role="alert">{error}</p>}
+          {error && <p className="alert" role="alert">{withoutAccents(error)}</p>}
         </form>}
 
         {step === 'done' && <div className="order-cart__receipt">
           <span><Check aria-hidden="true" /></span>
-          <p>{receipt.delivery === 'mesa' ? 'Muestra este código al equipo.' : 'Guarda el código para recoger tu pedido.'}</p>
-          {receipt.code && <div className="order-cart__code"><span>Código de pedido</span><strong>{receipt.code}</strong></div>}
+          <p>{receipt.delivery === 'mesa' ? 'Muestra este codigo al equipo.' : 'Guarda el codigo para recoger tu pedido.'}</p>
+          {receipt.code && <div className="order-cart__code"><span>Codigo de pedido</span><strong>{receipt.code}</strong></div>}
           {receipt.token && <OrderTrackingQr token={receipt.token} />}
           <p className="order-cart__receipt-total">Total <strong>{money(receipt.total)}</strong></p>
         </div>}
@@ -196,7 +197,7 @@ export function OrderCart({ open, items, ready, demo = false, suggestions = [], 
           <span>Total del pedido</span><strong>{money(total)}</strong>
         </div>}
         {step === 'cart' && <>
-          {!modes.length && <p role="status">Por ahora el local no está recibiendo pedidos en la web.</p>}
+          {!modes.length && <p role="status">Por ahora el local no esta recibiendo pedidos en la web.</p>}
           <button className="order-cart__primary" type="button" disabled={!ready || !modes.length} onClick={() => setStep(demo ? 'preview' : 'details')}>{demo ? 'Ver resumen' : 'Continuar pedido'} <ArrowRight aria-hidden="true" /></button>
           <button className="order-cart__secondary" type="button" onClick={browse}>Seguir explorando</button>
         </>}
@@ -208,7 +209,7 @@ export function OrderCart({ open, items, ready, demo = false, suggestions = [], 
           <button className="order-cart__secondary" type="button" disabled={sending}
             onClick={() => { setError(''); setStep('cart'); }}>Volver al carrito</button>
         </>}
-        {step === 'done' && <button className="order-cart__primary" type="button" onClick={browse}>Volver al menú</button>}
+        {step === 'done' && <button className="order-cart__primary" type="button" onClick={browse}>Volver al menu</button>}
       </footer>}
     </div>
   </dialog>;
@@ -223,24 +224,24 @@ function CartItem({ item, change, atLimit, onEdit }) {
         : <Coffee aria-hidden="true" />}
     </div>
     <div className="order-cart__item-info">
-      <h3>{item.nombre}</h3>
+      <h3>{withoutAccents(item.nombre)}</h3>
       <p>{money(item.precio)} c/u</p>
-      {item.extras?.length > 0 && <ul className="order-cart__extras">{item.extras.map((extra) => <li key={extra.id}>{extra.nombre}</li>)}</ul>}
+      {item.extras?.length > 0 && <ul className="order-cart__extras">{item.extras.map((extra) => <li key={extra.id}>{withoutAccents(extra.nombre)}</li>)}</ul>}
       {item.extras_web?.length > 0 && <button className="table-action" type="button" onClick={() => onEdit(item)}>Editar opciones</button>}
-      <div className="order-cart__quantity" role="group" aria-label={`Cantidad de ${item.nombre}`}>
-        <button type="button" aria-label={`Quitar uno de ${item.nombre}`} onClick={() => change(item, -1)}>
+      <div className="order-cart__quantity" role="group" aria-label={`Cantidad de ${withoutAccents(item.nombre)}`}>
+        <button type="button" aria-label={`Quitar uno de ${withoutAccents(item.nombre)}`} onClick={() => change(item, -1)}>
           <Minus aria-hidden="true" />
         </button>
         <span>{item.cantidad}</span>
-        <button type="button" aria-label={`Agregar uno de ${item.nombre}`} disabled={atLimit} onClick={() => change(item, 1)}>
+        <button type="button" aria-label={`Agregar uno de ${withoutAccents(item.nombre)}`} disabled={atLimit} onClick={() => change(item, 1)}>
           <Plus aria-hidden="true" />
         </button>
       </div>
-      {atLimit && <p className="order-cart__limit">Límite de unidades alcanzado</p>}
+      {atLimit && <p className="order-cart__limit">Limite de unidades alcanzado</p>}
     </div>
     <div className="order-cart__item-end">
-      <strong aria-label={`Subtotal de ${item.nombre}: ${money(item.cantidad * item.precio)}`}>{money(item.cantidad * item.precio)}</strong>
-      <button className="order-cart__remove" type="button" aria-label={`Eliminar ${item.nombre} del pedido`}
+      <strong aria-label={`Subtotal de ${withoutAccents(item.nombre)}: ${money(item.cantidad * item.precio)}`}>{money(item.cantidad * item.precio)}</strong>
+      <button className="order-cart__remove" type="button" aria-label={`Eliminar ${withoutAccents(item.nombre)} del pedido`}
         onClick={() => change(item, -item.cantidad)}><Trash2 aria-hidden="true" /></button>
     </div>
   </li>;

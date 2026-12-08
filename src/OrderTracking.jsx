@@ -37,15 +37,15 @@ export function OrderTracking({ demo = false }) {
   return <main className="auth-page"><section className="auth-card order-tracking" aria-labelledby="tracking-title">
     <img src={sitePath('/assets/atipax-mark.png')} alt="Atipax" />
     <h1 id="tracking-title">Estado de tu pedido</h1>
-    {demo && <p>Demostración · Pedido de ejemplo.</p>}
+    {demo && <p>Demostracion · Pedido de ejemplo.</p>}
     {order && <>
-      <p aria-live="polite"><strong>{orderStatus[order.estado] || order.estado}</strong> · Código {order.code}</p>
+      <p aria-live="polite"><strong>{orderStatus[order.estado] || order.estado}</strong> · Codigo {order.code}</p>
       {order.estado !== 'cancelado' && <ol className="order-tracking__steps">{steps.map((status, index) =>
         <li key={status} aria-current={status === order.estado ? 'step' : undefined}
           data-reached={index <= steps.indexOf(order.estado)}>{orderStatus[status]}</li>)}</ol>}
       <p>{deliveryLabel} · {money(order.total)}</p>
     </>}
     {message && <p role="status">{message}</p>}
-    <a className="secondary-button" href={sitePath('/#menu')}>Volver al menú</a>
+    <a className="secondary-button" href={sitePath('/#menu')}>Volver al menu</a>
   </section></main>;
 }

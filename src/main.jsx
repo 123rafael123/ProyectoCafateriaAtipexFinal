@@ -1,3 +1,4 @@
+import { withoutAccents } from './lib/displayText.js';
 import { assetPath, currentRoute, publicDemo, sitePath } from './lib/sitePaths.js';
 import { SaleReceipt } from './SaleReceipt';
 import { SalesReport } from './SalesReport';
@@ -168,7 +169,7 @@ function Storefront({ go }) {
       const names = Object.fromEntries(categories.map((item) => [item.id, item.nombre]));
       setProducts(items.map((item) => ({ ...item, imagen_url: assetPath(catalogPhoto(item)), exhaustedOptions: availability.get(item.id), categoria: names[item.categoria_id] || 'Cafetería' }))); setReviews(opinions); setPromos(offers);
       if (!comboResponse.error) setComboRows(comboResponse.data ?? []);
-    } catch (error) { setNotice(`No pudimos cargar el menú: ${error.message}`); } finally { setLoading(false); }
+    } catch (error) { setNotice(`No pudimos cargar el menu: ${error.message}`); } finally { setLoading(false); }
   };
   useEffect(() => { load(); }, []);
   useEffect(() => {
@@ -215,7 +216,7 @@ function Storefront({ go }) {
   const add = (product) => {
     if (inCart(product.id) >= cartLimit(product)) return;
     setCart((current) => adjustCart(current, product, 1));
-    setNotice(`${product.nombre} se agregó al pedido.`);
+    setNotice(`${withoutAccents(product.nombre)} se agrego al pedido.`);
   };
   const changeQty = (product, delta) => setCart((current) => adjustCart(current, product, delta));
   const closeDetail = () => {
@@ -235,7 +236,7 @@ function Storefront({ go }) {
   const addCombo = (title, entries) => {
     if (entries.some((entry) => inCart(entry.id) >= cartLimit(entry))) return;
     setCart((current) => entries.reduce((items, entry) => adjustCart(items, entry, 1), current));
-    setNotice(title + ' se agregó al pedido.');
+    setNotice(title + ' se agrego al pedido.');
     setCartOpen(true);
   };
   const saveDetail = (product) => {
@@ -259,14 +260,14 @@ function Storefront({ go }) {
     closeDetail();
   };
   return <div className="site-shell">
-    {publicDemo && <p role="note" className="status-card">Demostración de Atipax · Los pedidos y pagos reales están deshabilitados. <a href={sitePath('/kiosco/')}>Abrir kiosco</a></p>}
+    {publicDemo && <p role="note" className="status-card">Demostracion de Atipax · Los pedidos y pagos reales estan deshabilitados. <a href={sitePath('/kiosco/')}>Abrir kiosco</a></p>}
     <header className="site-header">
       <Brand storefront onClick={() => go('/')} />
-      <nav aria-label="Navegación principal">
-        <a href="#menu" onClick={() => selectCategory('Todos')}>Menú</a>
+      <nav aria-label="Navegacion principal">
+        <a href="#menu" onClick={() => selectCategory('Todos')}>Menu</a>
         <a href="#promos">Promos y combos</a>
         <a href="#nosotros">Nosotros</a>
-        <a href="#ubicacion">Ubicación</a>
+        <a href="#ubicacion">Ubicacion</a>
       </nav>
       <div className="header-actions">
         <button className="ghost-button" onClick={() => go('/login')}><LogIn /> Equipo</button>
@@ -281,21 +282,21 @@ function Storefront({ go }) {
     <StoreOffers promotions={promos} combos={combos} addCombo={addCombo} loading={loading}
       startCombo={(title, entries) => { setCombo({ title, products: entries, selected: [] }); setDetail(entries[0]); }} />
     <StoreHighlights products={products} renderProduct={renderProduct} />
-    {notice && <Toast text={notice} close={() => setNotice('')} />}
+    {notice && <Toast text={withoutAccents(notice)} close={() => setNotice('')} />}
     <section id="menu" className="content-section menu-section">
       <header className="atipax-section-heading"><h2>La carta de Atipax</h2></header>
       <div className="menu-tools atipax-menu-tools">
         <div className="atipax-menu-search">
           <label className="search-box"><Search aria-hidden="true" />
-            <input value={query} onChange={(event) => setQuery(event.target.value)} aria-label="Buscar en la carta" placeholder="Buscar café, postre…" />
+            <input value={query} onChange={(event) => setQuery(event.target.value)} aria-label="Buscar en la carta" placeholder="Buscar cafe, postre…" />
           </label>
           <button type="button" className="atipax-saved-filter" aria-pressed={savedOnly} onClick={toggleSavedFilter}>
             <Heart aria-hidden="true" /> Mis favoritos {savedCount > 0 && <span>{savedCount}</span>}
           </button>
         </div>
-        <div className="chips" role="group" aria-label="Filtrar por categoría">{categories.map((name) =>
+        <div className="chips" role="group" aria-label="Filtrar por categoria">{categories.map((name) =>
           <button type="button" className={category === name ? 'active' : ''} aria-pressed={category === name}
-            onClick={() => setCategory(name)} key={name}>{name}</button>)}</div>
+            onClick={() => setCategory(name)} key={name}>{withoutAccents(name)}</button>)}</div>
       </div>
       {loading ? <SkeletonGrid /> : <>
         <div className="atipax-menu-results">
@@ -309,20 +310,20 @@ function Storefront({ go }) {
         </div>
         {filtered.length ? <div className="product-grid">{filtered.map(renderProduct)}</div>
           : savedOnly && !savedCount
-            ? <Empty icon={Heart} text="Toca el corazón de un producto para guardarlo aquí." />
+            ? <Empty icon={Heart} text="Toca el corazon de un producto para guardarlo aqui." />
             : <Empty icon={Coffee} text="No encontramos productos con ese filtro." />}
       </>}
     </section>
     {!publicDemo && <StorePickupGuide address={STORE.address} />}
     <StoreFilms />
-    <section id="nosotros" className="story-section"><img src={sitePath('/assets/ambiente.jpg')} alt="Ambiente interior de Atipax Cafetería" /><div><span className="eyebrow">NUESTRA CASA</span><h2>Los mejores momentos no tienen prisa.</h2><p>En Atipax creemos que un buen café cambia el ritmo del día. Ven por tu favorito, quédate por el momento.</p><div className="facts"><span>{STORE.hours}</span><span>{STORE.address}</span></div></div></section>
-    <section id="ubicacion" className="content-section location"><div><SectionTitle eyebrow="TE ESPERAMOS" title="Encuéntranos" /><p>{STORE.address}{STORE.hours && ` · ${STORE.hours}`}</p>{STORE.phone && <a className="secondary-button" href={`https://wa.me/${STORE.phone}`} target="_blank" rel="noreferrer">Escribir por WhatsApp</a>}</div><div className="map-card"><MapPin /><b>{STORE.name}</b><span>{STORE.address}</span></div></section>
-    <section className="content-section reviews"><SectionTitle eyebrow="VOCES DE NUESTRA COMUNIDAD" title="Lo que dicen nuestros clientes" /><div className="review-grid">{reviews.map((review) => <article key={review.id}><div className="stars">{'★'.repeat(review.puntuacion)}</div><p>“{review.comentario}”</p><b>{review.nombre_publico}</b></article>)}<ReviewForm notify={setNotice} /></div></section>
-  </main><footer><Brand storefront onClick={() => go('/')} /><span>© 2026 Atipax Cafetería</span><a href={sitePath('/login')} onClick={(event) => { event.preventDefault(); go('/login'); }}>Acceso del equipo</a></footer>
+    <section id="nosotros" className="story-section"><img src={sitePath('/assets/ambiente.jpg')} alt="Ambiente interior de Atipax Cafeteria" /><div><span className="eyebrow">NUESTRA CASA</span><h2>Los mejores momentos no tienen prisa.</h2><p>En Atipax creemos que un buen cafe cambia el ritmo del dia. Ven por tu favorito, quedate por el momento.</p><div className="facts"><span>{STORE.hours}</span><span>{STORE.address}</span></div></div></section>
+    <section id="ubicacion" className="content-section location"><div><SectionTitle eyebrow="TE ESPERAMOS" title="Encuentranos" /><p>{STORE.address}{STORE.hours && ` · ${STORE.hours}`}</p>{STORE.phone && <a className="secondary-button" href={`https://wa.me/${STORE.phone}`} target="_blank" rel="noreferrer">Escribir por WhatsApp</a>}</div><div className="map-card"><MapPin /><b>{STORE.name}</b><span>{STORE.address}</span></div></section>
+    <section className="content-section reviews"><SectionTitle eyebrow="VOCES DE NUESTRA COMUNIDAD" title="Lo que dicen nuestros clientes" /><div className="review-grid">{reviews.map((review) => <article key={review.id}><div className="stars">{'★'.repeat(review.puntuacion)}</div><p>“{withoutAccents(review.comentario)}”</p><b>{review.nombre_publico}</b></article>)}<ReviewForm notify={setNotice} /></div></section>
+  </main><footer><Brand storefront onClick={() => go('/')} /><span>© 2026 Atipax Cafeteria</span><a href={sitePath('/login')} onClick={(event) => { event.preventDefault(); go('/login'); }}>Acceso del equipo</a></footer>
     {detail && <ProductDetails key={detail.id} product={detail} editing={editingLine} combo={combo} remaining={cartLimit(detail) - inCart(detail.id) + (editingLine?.cantidad || 0)}
       companion={companion} showCompanion={setDetail} close={closeDetail} add={saveDetail} />}
-    {lastOrder?.code && <section className="last-order" aria-label="Último pedido registrado">
-      <Check aria-hidden="true" /><div><b>Último pedido registrado</b><p>Código <strong>{lastOrder.code}</strong> · {money(lastOrder.total)}</p>
+    {lastOrder?.code && <section className="last-order" aria-label="Ultimo pedido registrado">
+      <Check aria-hidden="true" /><div><b>Ultimo pedido registrado</b><p>Codigo <strong>{lastOrder.code}</strong> · {money(lastOrder.total)}</p>
         {lastOrder.token && <a className="secondary-button" href={sitePath(`/pedido#${lastOrder.token}`)}>Seguir mi pedido</a>}</div>
     </section>}
     {quantity > 0 && <button className="mobile-order-button" type="button" aria-haspopup="dialog" onClick={() => setCartOpen(true)}>
@@ -347,27 +348,27 @@ function ProductCard({ product, add, show, inCart, saved, toggleSaved }) {
   const soldOut = cartLimit(product) === 0;
   const atLimit = inCart >= cartLimit(product);
   return <article className="product-card">
-    <button type="button" className="product-image product-image-link" onClick={show} aria-label={`Ver información de ${product.nombre}`}>
+    <button type="button" className="product-image product-image-link" onClick={show} aria-label={`Ver informacion de ${withoutAccents(product.nombre)}`}>
       {product.imagen_url && brokenImage !== product.imagen_url &&
-        <img src={product.imagen_url} alt={product.nombre} loading="lazy" decoding="async"
+        <img src={product.imagen_url} alt={withoutAccents(product.nombre)} loading="lazy" decoding="async"
           onError={() => setBrokenImage(product.imagen_url)} />}
-      <span>{product.categoria}</span>
+      <span>{withoutAccents(product.categoria)}</span>
     </button>
     <button className="atipax-save-product" type="button" onClick={toggleSaved} aria-pressed={saved}
-      aria-label={`Favorito: ${product.nombre}`} title={saved ? 'Quitar de favoritos' : 'Guardar en favoritos'}>
+      aria-label={`Favorito: ${withoutAccents(product.nombre)}`} title={saved ? 'Quitar de favoritos' : 'Guardar en favoritos'}>
       <Heart aria-hidden="true" />
     </button>
     <div className="product-body">
-      <h3>{product.nombre}</h3>
-      {product.descripcion && <p>{product.descripcion}</p>}
+      <h3>{withoutAccents(product.nombre)}</h3>
+      {product.descripcion && <p>{withoutAccents(product.descripcion)}</p>}
       <div><b>{money(product.precio)}</b><button disabled={atLimit} onClick={() => add(product)}>
-        {soldOut ? 'Agotado' : atLimit ? 'Límite alcanzado' : <><Plus /> Agregar</>}
+        {soldOut ? 'Agotado' : atLimit ? 'Limite alcanzado' : <><Plus aria-hidden="true" /> Agregar</>}
       </button></div>
     </div>
   </article>;
 }
 
-function ReviewForm({ notify }) { const submit = async (event) => { event.preventDefault(); if (!supabase) return notify('Supabase no está configurado.'); const formElement = event.currentTarget; const form = new FormData(formElement); const { data } = await supabase.auth.getSession(); const { error } = await supabase.from('opiniones_web').insert({ user_id: data.session?.user.id || null, nombre_publico: form.get('nombre'), puntuacion: Number(form.get('puntuacion')), comentario: form.get('comentario'), visible: false }); notify(error ? error.message : '¡Gracias! Tu comentario quedó pendiente de revisión.'); if (!error) formElement.reset(); }; return <form className="review-form" onSubmit={submit}><MessageCircle /><h3>Cuéntanos tu experiencia</h3><input name="nombre" required placeholder="Tu nombre" /><select name="puntuacion" defaultValue="5"><option value="5">★★★★★ Excelente</option><option value="4">★★★★ Muy bueno</option><option value="3">★★★ Bueno</option><option value="2">★★ Regular</option><option value="1">★ Por mejorar</option></select><textarea name="comentario" minLength="3" maxLength="1000" required placeholder="¿Qué te pareció tu visita?" /><button className="primary-button">Enviar opinión</button></form>; }
+function ReviewForm({ notify }) { const submit = async (event) => { event.preventDefault(); if (!supabase) return notify('Supabase no esta configurado.'); const formElement = event.currentTarget; const form = new FormData(formElement); const { data } = await supabase.auth.getSession(); const { error } = await supabase.from('opiniones_web').insert({ user_id: data.session?.user.id || null, nombre_publico: form.get('nombre'), puntuacion: Number(form.get('puntuacion')), comentario: form.get('comentario'), visible: false }); notify(error ? error.message : '¡Gracias! Tu comentario quedo pendiente de revision.'); if (!error) formElement.reset(); }; return <form className="review-form" onSubmit={submit}><MessageCircle /><h3>Cuentanos tu experiencia</h3><input name="nombre" required placeholder="Tu nombre" /><select name="puntuacion" defaultValue="5"><option value="5">★★★★★ Excelente</option><option value="4">★★★★ Muy bueno</option><option value="3">★★★ Bueno</option><option value="2">★★ Regular</option><option value="1">★ Por mejorar</option></select><textarea name="comentario" minLength="3" maxLength="1000" required placeholder="¿Que te parecio tu visita?" /><button className="primary-button">Enviar opinion</button></form>; }
 
 function Login({ go }) {
   const [recovering, setRecovering] = useState(false);

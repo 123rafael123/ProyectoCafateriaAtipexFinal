@@ -276,3 +276,15 @@
   .atipax-shortcuts img,.atipax-gallery-grid img { transition:transform .36s ease; }
   .atipax-shortcuts a:hover img,.atipax-gallery-grid button:hover img { transform:scale(1.06); }
 }
+
+
+.site-shell .product-card { box-shadow:0 4px 14px #1735480a; }
+.site-shell .product-image-link { background:#eadfce; }
+.site-shell .product-image-link > span { background:#fffaf0; color:#173548; box-shadow:0 2px 8px #17354820; }
+.site-shell .product-body { gap:.45rem; }
+.site-shell .product-body > div > b { color:#173e59; white-space:nowrap; font-variant-numeric:tabular-nums; }
+.site-shell .product-body button:focus-visible { outline:2px solid #20597a; outline-offset:2px; }
+@media (hover:hover) and (prefers-reduced-motion:no-preference) {
+  .site-shell .product-card { transition:border-color .2s ease,box-shadow .2s ease; }
+  .site-shell .product-card:hover { border-color:#bba78d; box-shadow:0 9px 23px #17354818; }
+}

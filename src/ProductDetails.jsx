@@ -1,3 +1,4 @@
+import { withoutAccents } from './lib/displayText.js';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, Check, X } from 'lucide-react';
 import { money } from './lib/format';
@@ -41,29 +42,29 @@ export function ProductDetails({ product, editing, combo, remaining, companion, 
   return <dialog ref={dialog} className="product-details" aria-labelledby="product-details-title" onCancel={close}
     onClick={(event) => { if (event.target === event.currentTarget) close(); }}>
     <div className="product-details__body">
-      {product.imagen_url && <img src={product.imagen_url} alt={product.nombre} />}
+      {product.imagen_url && <img src={product.imagen_url} alt={withoutAccents(product.nombre)} />}
       <div className="product-details__content">
         <button className="icon-button product-details__close" aria-label="Cerrar ficha" onClick={close}><X /></button>
-        <span className="eyebrow">{product.categoria}</span>
-        <h2 id="product-details-title">{product.nombre}</h2>
-        {combo && <p className="atipax-combo-step">{combo.title} · {combo.selected.length + 1} de {combo.products.length}</p>}
-        {product.descripcion && <p>{product.descripcion}</p>}
+        <span className="eyebrow">{withoutAccents(product.categoria)}</span>
+        <h2 id="product-details-title">{withoutAccents(product.nombre)}</h2>
+        {combo && <p className="atipax-combo-step">{withoutAccents(combo.title)} · {combo.selected.length + 1} de {combo.products.length}</p>}
+        {product.descripcion && <p>{withoutAccents(product.descripcion)}</p>}
         {tastingNotes && <ul className="atipax-tasting-notes" aria-label="Perfil de sabor">
-          {tastingNotes.map((note) => <li key={note}>{note}</li>)}
+          {tastingNotes.map((note) => <li key={withoutAccents(note)}>{withoutAccents(note)}</li>)}
         </ul>}
         {Array.from(Map.groupBy(Array.from(groups.values()).filter((group) => group[0].seccion), (group) => group[0].seccion), ([section, groupsInSection]) =>
-          <fieldset className="product-option-group" key={section} disabled={blocked}>
-            <legend>{section}</legend>
+          <fieldset className="product-option-group" key={withoutAccents(section)} disabled={blocked}>
+            <legend>{withoutAccents(section)}</legend>
             {groupsInSection.map((group) => {
               const choices = group.filter((option) => !exhausted.has(option.id)).sort((a,b) => a.unidades-b.unidades);
               const chosen = choices.find((option) => selected.includes(option.id));
               const index = choices.indexOf(chosen);
               const label = group[0].variante;
               return <div className="sugar-picker" key={group[0].grupo}>
-                <span>{label} · {chosen?.unidades ?? 0}</span>
-                <button type="button" aria-label={'Quitar una porción de ' + label} disabled={index <= 0}
+                <span>{withoutAccents(label)} · {chosen?.unidades ?? 0}</span>
+                <button type="button" aria-label={'Quitar una porcion de ' + label} disabled={index <= 0}
                   onClick={() => selectGroup(group, choices[index - 1])}>−</button>
-                <button type="button" aria-label={'Agregar una porción de ' + label} disabled={index < 0 || index >= choices.length - 1}
+                <button type="button" aria-label={'Agregar una porcion de ' + label} disabled={index < 0 || index >= choices.length - 1}
                   onClick={() => selectGroup(group, choices[index + 1])}>+</button>
                 <strong aria-live="polite">+{money(chosen?.precio)}</strong>
               </div>;
@@ -73,18 +74,18 @@ export function ProductDetails({ product, editing, combo, remaining, companion, 
         {Array.from(groups, ([name, group]) => {
           if (group[0].seccion) return null;
           const chosen = group.find((option) => selected.includes(option.id) && !exhausted.has(option.id));
-          if (!chosen) return <p key={name}>{name} · Sin opciones disponibles</p>;
+          if (!chosen) return <p key={withoutAccents(name)}>{withoutAccents(name)} · Sin opciones disponibles</p>;
           const variants = Map.groupBy(group.filter((option) => !exhausted.has(option.id)), (option) => option.variante || option.nombre);
           const variant = chosen.variante || chosen.nombre;
           const quantities = [...variants.get(variant)].sort((a, b) => a.unidades - b.unidades);
           const index = quantities.indexOf(chosen);
-          return <fieldset className="product-option-group" key={name} disabled={blocked}>
-            <legend>{name}</legend>
-            <div className="product-option-tiles" role="group" aria-label={name}>
+          return <fieldset className="product-option-group" key={withoutAccents(name)} disabled={blocked}>
+            <legend>{withoutAccents(name)}</legend>
+            <div className="product-option-tiles" role="group" aria-label={withoutAccents(name)}>
               {Array.from(variants, ([label, choices]) => {
                 const next = choices.find((option) => option.unidades === chosen.unidades) || choices[0];
-                return <button type="button" key={label} aria-pressed={label === variant} onClick={() => selectGroup(group, next)}>
-                  {label === variant && <Check aria-hidden="true" />}<span>{label}</span>
+                return <button type="button" key={withoutAccents(label)} aria-pressed={label === variant} onClick={() => selectGroup(group, next)}>
+                  {label === variant && <Check aria-hidden="true" />}<span>{withoutAccents(label)}</span>
                   {Number(next.precio) > 0 && <small>+{money(next.precio)}</small>}
                 </button>;
               })}
@@ -99,10 +100,10 @@ export function ProductDetails({ product, editing, combo, remaining, companion, 
         })}
         {options.some((option) => !option.grupo) && <fieldset disabled={blocked}><legend>Extras opcionales</legend>
           {!!sugar.length && <div className="sugar-picker">
-            <span>Azúcar extra · {sugarCount} {sugarCount === 1 ? 'porción' : 'porciones'}</span>
-            <button type="button" aria-label="Quitar una porción de azúcar" disabled={!sugarCount}
+            <span>Azucar extra · {sugarCount} {sugarCount === 1 ? 'porcion' : 'porciones'}</span>
+            <button type="button" aria-label="Quitar una porcion de azucar" disabled={!sugarCount}
               onClick={() => setSelected((ids) => [...ids.filter((id) => !sugar.some((extra) => extra.id === id)), ...sugar.slice(sugarCount - 2, sugarCount - 1).filter(() => sugarCount > 1).map(({ id }) => id)])}>−</button>
-            <button type="button" aria-label="Agregar una porción de azúcar" disabled={sugarCount >= sugar.length}
+            <button type="button" aria-label="Agregar una porcion de azucar" disabled={sugarCount >= sugar.length}
               onClick={() => setSelected((ids) => [...ids.filter((id) => !sugar.some((extra) => extra.id === id)), sugar[sugarCount].id])}>+</button>
             <strong aria-live="polite">+{money(sugar[sugarCount - 1]?.precio)}</strong>
           </div>}
@@ -111,16 +112,16 @@ export function ProductDetails({ product, editing, combo, remaining, companion, 
               const checked = event.target.checked;
               setSelected((current) => checked ? [...current, extra.id] : current.filter((id) => id !== extra.id));
             }} />
-            <span>{extra.nombre}</span><b>+{money(extra.precio)}</b>
+            <span>{withoutAccents(extra.nombre)}</span><b>+{money(extra.precio)}</b>
           </label>)}
         </fieldset>}
         <button className="primary-button wide" disabled={blocked || missingGroup}
           onClick={() => add(item)}>
           {blocked || missingGroup ? 'Sin unidades disponibles' : `${editing ? "Guardar cambios" : "Agregar al pedido"} · ${money(item.precio * units)}`}
         </button>
-        {companion && <button type="button" className="atipax-companion" aria-label={`Queda bien con ${companion.nombre}`} onClick={() => showCompanion(companion)}>
+        {companion && <button type="button" className="atipax-companion" aria-label={`Queda bien con ${withoutAccents(companion.nombre)}`} onClick={() => showCompanion(companion)}>
           <img src={companion.imagen_url} alt="" />
-          <span><small>Queda bien con</small><strong>{companion.nombre}</strong></span>
+          <span><small>Queda bien con</small><strong>{withoutAccents(companion.nombre)}</strong></span>
           <ArrowRight aria-hidden="true" />
         </button>}
       </div>

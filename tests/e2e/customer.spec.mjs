@@ -181,13 +181,13 @@ test('la portada carga su foto y filtra la carta desde el acceso de postres en m
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
   const hero = page.locator('.atipax-hero');
-  await expect(hero.getByRole('heading', { level: 1 })).toContainText('Café para volar.');
+  await expect(hero.getByRole('heading', { level: 1 })).toContainText('Cafe para volar.');
   await expect.poll(() => hero.locator('img').first().evaluate((image) => image.naturalWidth)).toBeGreaterThan(0);
   const heroPhoto = await hero.locator('img').boundingBox();
   expect(heroPhoto.width / heroPhoto.height).toBeCloseTo(4 / 3);
   const menu = page.locator('#menu');
   await expect(menu.getByRole('button', { name: 'Postres', exact: true })).toBeVisible();
-  await page.getByRole('navigation', { name: 'Categorías de la carta' }).getByRole('link', { name: 'Postres' }).click();
+  await page.getByRole('navigation', { name: 'Categorias de la carta' }).getByRole('link', { name: 'Postres' }).click();
   await expect(menu.getByRole('heading', { name: 'Brownie', exact: true })).toBeVisible();
   await expect(menu.getByRole('heading', { name: 'Espresso', exact: true })).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
@@ -222,7 +222,7 @@ test('la portada muestra fotos del combo y agrega ambos productos juntos', async
   ]));
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
-  await page.getByRole('navigation', {name:'Navegación principal'}).getByRole('link', {name:'Promos y combos'}).click();
+  await page.getByRole('navigation', {name:'Navegacion principal'}).getByRole('link', {name:'Promos y combos'}).click();
   const combo = page.getByRole('article', { name: 'Pausa dulce' });
   await expect(combo.getByRole('img')).toHaveCount(2);
   const promo = page.locator('.atipax-promo').filter({ hasText: 'Pausa Atipax' });
@@ -241,7 +241,7 @@ test('la ficha de café muestra su perfil y abre el acompañamiento sugerido', a
     { id: 'cap', nombre: 'Capuchino', precio: 16, stock: 10, categoria_id: 'cafes' },
   ]));
   await page.goto('/');
-  await page.locator('#menu').getByRole('button', { name: 'Ver información de Capuchino' }).click();
+  await page.locator('#menu').getByRole('button', { name: 'Ver informacion de Capuchino' }).click();
   const details = page.getByRole('dialog');
   await expect(details.getByText('Espuma de leche')).toBeVisible();
   await details.getByRole('button', { name: /Queda bien con Brownie/ }).click();
@@ -257,15 +257,15 @@ test('la carta móvil guarda favoritos al recargar y busca aunque falten tildes'
   await page.goto('/');
   const menu = page.locator('#menu');
   await menu.getByRole('textbox', { name: 'Buscar en la carta' }).fill('  tiramisu   vaso  ');
-  await expect(menu.getByRole('heading', { name: 'Tiramisú en vaso' })).toBeVisible();
+  await expect(menu.getByRole('heading', { name: 'Tiramisu en vaso' })).toBeVisible();
   await expect(menu.getByRole('heading', { name: 'Brownie' })).toHaveCount(0);
-  await menu.getByRole('button', { name: 'Favorito: Tiramisú en vaso' }).click();
+  await menu.getByRole('button', { name: 'Favorito: Tiramisu en vaso' }).click();
   await page.reload();
   await menu.getByRole('button', { name: 'Mis favoritos 1' }).click();
-  await expect(menu.getByRole('button', { name: 'Favorito: Tiramisú en vaso' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(menu.getByRole('button', { name: 'Favorito: Tiramisu en vaso' })).toHaveAttribute('aria-pressed', 'true');
   await expect(menu.getByRole('heading', { name: 'Brownie' })).toHaveCount(0);
-  await menu.getByRole('button', { name: 'Favorito: Tiramisú en vaso' }).click();
-  await expect(menu.getByText('Toca el corazón de un producto para guardarlo aquí.')).toBeVisible();
+  await menu.getByRole('button', { name: 'Favorito: Tiramisu en vaso' }).click();
+  await expect(menu.getByText('Toca el corazon de un producto para guardarlo aqui.')).toBeVisible();
 });
 
 test('el pedido web muestra un QR y un enlace privado para seguirlo', async ({ page }) => {
@@ -274,7 +274,7 @@ test('el pedido web muestra un QR y un enlace privado para seguirlo', async ({ p
   await page.route('**/rest/v1/rpc/web_enviar_pedido_carta', (route) => {
     requests.push(route.request().postDataJSON().p_solicitud);
     return requests.length === 1
-      ? route.fulfill({ status: 400, json: { message: 'Error de conexión de prueba' } })
+      ? route.fulfill({ status: 400, json: { message: 'Error de conexion de prueba' } })
       : answer(route, { code: 'QA-WEB', token, total: 13 });
   });
   await page.route('**/rest/v1/rpc/consultar_pedido_web', (route) => {
@@ -288,7 +288,7 @@ test('el pedido web muestra un QR y un enlace privado para seguirlo', async ({ p
   await page.getByLabel('Nombre', {exact:true}).fill('Cliente de prueba');
   await page.getByLabel('Teléfono', {exact:true}).fill('00000000');
   await button(page, 'Confirmar pedido').click();
-  await expect(page.getByRole('alert')).toHaveText('Error de conexión de prueba');
+  await expect(page.getByRole('alert')).toHaveText('Error de conexion de prueba');
   await button(page, 'Confirmar pedido').click();
   await expect(page.getByRole('dialog').getByText('Bs 13.00')).toBeVisible();
   expect(requests[0]).toMatch(/^[a-f0-9]{32}$/);
@@ -303,14 +303,14 @@ test('el pedido web muestra un QR y un enlace privado para seguirlo', async ({ p
 test('la navegación principal sigue visible en un celular estrecho y respeta movimiento reducido', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 780 });
   await page.goto('/');
-  const nav = page.getByRole('navigation', {name:'Navegación principal'});
-  for (const name of ['Menú','Promos y combos','Nosotros','Ubicación']) {
+  const nav = page.getByRole('navigation', {name:'Navegacion principal'});
+  for (const name of ['Menu','Promos y combos','Nosotros','Ubicacion']) {
     await expect(nav.getByRole('link', { name, exact:true })).toBeVisible();
   }
   await expect(page.locator('.atipax-hero-photo')).toHaveCSS('animation-name', 'none');
   await page.emulateMedia({ reducedMotion:'no-preference' });
   await expect(page.locator('.atipax-hero-photo')).toHaveCSS('animation-name', 'atipax-photo-enter');
-  await nav.getByRole('link', { name:'Menú', exact:true }).click();
+  await nav.getByRole('link', { name:'Menu', exact:true }).click();
   await expect(page).toHaveURL(/#menu$/);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
 });
@@ -325,7 +325,7 @@ test('la carta ordena precios y la galería amplía fotos en móvil', async ({ p
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByRole('img',{name:'La barra'})).toBeVisible();
   await dialog.getByRole('button',{name:'Siguiente foto'}).click();
-  await expect(dialog.getByRole('img',{name:'Café recién servido'})).toBeVisible();
+  await expect(dialog.getByRole('img',{name:'Cafe recien servido'})).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
 });

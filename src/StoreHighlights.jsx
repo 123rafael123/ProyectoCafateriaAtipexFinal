@@ -1,3 +1,4 @@
+import { withoutAccents } from './lib/displayText.js';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowDownRight, ArrowLeft, ArrowRight, Banknote, Coffee, MapPin, ShoppingBag, Play, Plus, SlidersHorizontal, TicketPercent, X } from 'lucide-react';
 import { assetPath, sitePath } from './lib/sitePaths.js';
@@ -25,8 +26,8 @@ export function StoreHero({ featured, addCombo, onCategory }) {
   return <section className="atipax-hero" aria-labelledby="atipax-hero-title">
     <div className="atipax-hero-copy">
       <span className="atipax-hero-location"><MapPin aria-hidden="true" /> Cochabamba</span>
-      <h1 id="atipax-hero-title">Café para <em>volar.</em></h1>
-      <p>Elige un café, un postre o algo salado y recoge tu pedido en Atipax.</p>
+      <h1 id="atipax-hero-title">Cafe para <em>volar.</em></h1>
+      <p>Elige un cafe, un postre o algo salado y recoge tu pedido en Atipax.</p>
     </div>
     <figure className="atipax-hero-photo">
       <img src={sitePath('/assets/pausa-dulce.jpg')} alt="Capuchino y brownie servidos juntos en vajilla azul"
@@ -37,7 +38,7 @@ export function StoreHero({ featured, addCombo, onCategory }) {
       <a className="primary-button" href="#menu" onClick={() => onCategory('Todos')}>Explorar la carta <ArrowDownRight aria-hidden="true" /></a>
       {featured?.available
         ? <button className="secondary-button" type="button" onClick={() => addCombo(featured.title, featured.defaults)}>
-          <Plus aria-hidden="true" /> Agregar {featured.title} · {money(featured.total)}
+          <Plus aria-hidden="true" /> Agregar {withoutAccents(featured.title)} · {money(featured.total)}
         </button>
         : <a className="secondary-button" href="#promos">Ver combos <ArrowRight aria-hidden="true" /></a>}
     </div>
@@ -52,10 +53,10 @@ export function StoreCategories({ categories, onCategory }) {
       <h2 id="store-categories-title">Explora la carta</h2>
       <a href="#menu" onClick={() => onCategory('Todos')}>Ver todo <ArrowRight aria-hidden="true" /></a>
     </header>
-    <nav className="atipax-shortcuts" aria-label="Categorías de la carta">
+    <nav className="atipax-shortcuts" aria-label="Categorias de la carta">
       {links.map(([name, photo]) => <a key={name} href="#menu" onClick={() => onCategory(name)}>
         <img src={sitePath(photo)} alt="" decoding="async" />
-        <span>{name}<ArrowRight aria-hidden="true" /></span>
+        <span>{withoutAccents(name)}<ArrowRight aria-hidden="true" /></span>
       </a>)}
     </nav>
   </section>;
@@ -63,8 +64,8 @@ export function StoreCategories({ categories, onCategory }) {
 
 const pickupGuide = [
   { Icon: ShoppingBag, title: 'Arma tu pedido', detail: 'Elige lo que te gusta y personaliza tus productos.' },
-  { Icon: MapPin, title: 'Recógelo en Atipax', detail: 'Sigue el estado de tu pedido con el enlace o el QR.' },
-  { Icon: Banknote, title: 'Paga en caja', detail: 'Al recoger, muestra tu código y paga en efectivo.' },
+  { Icon: MapPin, title: 'Recogelo en Atipax', detail: 'Sigue el estado de tu pedido con el enlace o el QR.' },
+  { Icon: Banknote, title: 'Paga en caja', detail: 'Al recoger, muestra tu codigo y paga en efectivo.' },
 ];
 
 export function StorePickupGuide({ address }) {
@@ -73,7 +74,7 @@ export function StorePickupGuide({ address }) {
       <img src={sitePath('/assets/carta-emparedado.jpg')} alt="Emparedado tostado de la carta" loading="lazy" decoding="async" />
     </div>
     <div className="atipax-pickup-copy">
-      <h2 id="store-pickup-title">Pide en línea. Recoge en Atipax.</h2>
+      <h2 id="store-pickup-title">Pide en linea. Recoge en Atipax.</h2>
       <ul>{pickupGuide.map(({ Icon, title, detail }) => <li key={title}>
         <span className="atipax-pickup-icon"><Icon aria-hidden="true" /></span>
         <div><h3>{title}</h3><p>{detail}</p></div>
@@ -115,14 +116,14 @@ export function StoreOffers({ promotions, combos, addCombo, startCombo, loading 
     <section id="combos" aria-labelledby="store-combos-title">
       <h3 id="store-combos-title" className="atipax-offers-label"><Coffee aria-hidden="true" /> Combos de la casa</h3>
       {combos.length > 0 ? <div className="atipax-combo-grid">
-        {combos.map(({ id, title, entries, defaults, available, total, tone }) => <article key={id || title} className="atipax-combo" data-tone={tone} aria-label={title}>
+        {combos.map(({ id, title, entries, defaults, available, total, tone }) => <article key={id || title} className="atipax-combo" data-tone={tone} aria-label={withoutAccents(title)}>
           <div className="atipax-combo-photos">
-            {entries.map(({ id, nombre, imagen_url }) => <img key={id} src={imagen_url} alt={nombre} decoding="async" />)}
+            {entries.map(({ id, nombre, imagen_url }) => <img key={id} src={imagen_url} alt={withoutAccents(nombre)} decoding="async" />)}
             <span aria-hidden="true"><Plus /></span>
           </div>
           <div className="atipax-combo-copy">
-            <h4>{title}</h4>
-            <p>{entries.map(({ nombre }) => nombre).join(' + ')}</p>
+            <h4>{withoutAccents(title)}</h4>
+            <p>{entries.map(({ nombre }) => withoutAccents(nombre)).join(' + ')}</p>
             <strong>{money(total)}</strong>
             <div className="atipax-combo-actions">
               <button type="button" className="primary-button" disabled={!available} onClick={() => addCombo(title, defaults)}>
@@ -143,9 +144,9 @@ export function StoreOffers({ promotions, combos, addCombo, startCombo, loading 
           <img src={assetPath(promo.imagen_url) || sitePath(promotionPhotos[promo.codigo] || '/assets/carta-barra.jpg')} alt="" loading="lazy" decoding="async" />
           <div className="atipax-promo-copy">
             {Number(promo.descuento) > 0 && <span className="atipax-promo-rate">{promo.descuento}% de descuento</span>}
-            <h4>{promo.titulo}</h4>
-            {promo.descripcion && <p>{promo.descripcion}</p>}
-            {promo.codigo && <a className="atipax-promo-code" href={sitePath('/kiosco/')}><span>Código para el kiosco</span><strong>{promo.codigo} <ArrowRight aria-hidden="true" /></strong></a>}
+            <h4>{withoutAccents(promo.titulo)}</h4>
+            {promo.descripcion && <p>{withoutAccents(promo.descripcion)}</p>}
+            {promo.codigo && <a className="atipax-promo-code" href={sitePath('/kiosco/')}><span>Codigo para el kiosco</span><strong>{promo.codigo} <ArrowRight aria-hidden="true" /></strong></a>}
           </div>
         </article>)}
       </div>
@@ -160,7 +161,7 @@ const films = [
 
 const gallery = [
   ['/assets/carta-barra.jpg', 'La barra'],
-  ['/assets/carta-portada.jpg', 'Café recién servido'],
+  ['/assets/carta-portada.jpg', 'Cafe recien servido'],
   ['/assets/productos/tiramisu.jpg', 'Postres de la carta'],
 ];
 
@@ -182,20 +183,20 @@ export function StoreFilms() {
         <p>Elige tu grano, cambia la leche o añade un shot extra.</p>
         <div className="atipax-film-actions" aria-label="Videos de Atipax">
           {films.map(({ name }, index) => <button key={name} type="button" aria-pressed={index === selected}
-            onClick={() => setSelected(index)}><Play aria-hidden="true" />{name}</button>)}
+            onClick={() => setSelected(index)}><Play aria-hidden="true" />{withoutAccents(name)}</button>)}
         </div>
-        <a href="#menu">Personaliza tu café <ArrowRight aria-hidden="true" /></a>
+        <a href="#menu">Personaliza tu cafe <ArrowRight aria-hidden="true" /></a>
       </div>
       <video key={film.video} controls muted playsInline preload="none"
         poster={sitePath(film.poster)} src={sitePath(film.video)} aria-label={film.name} />
     </div>
     <div className="atipax-gallery-grid">
       {gallery.map(([path, caption], index) => <figure key={path}>
-        <button type="button" aria-label={`Ampliar: ${caption}`} onClick={() => openPhoto(index)}>
+        <button type="button" aria-label={`Ampliar: ${withoutAccents(caption)}`} onClick={() => openPhoto(index)}>
           <img src={sitePath(path)} alt="" loading="lazy" decoding="async" />
           <span className="atipax-photo-zoom"><Plus aria-hidden="true" /></span>
         </button>
-        <figcaption>{caption}</figcaption>
+        <figcaption>{withoutAccents(caption)}</figcaption>
       </figure>)}
     </div>
     <dialog className="atipax-lightbox" ref={dialog} aria-labelledby="atipax-photo-title"
@@ -206,10 +207,10 @@ export function StoreFilms() {
       }}>
       <div className="atipax-lightbox-body">
         <button type="button" className="atipax-lightbox-close" aria-label="Cerrar foto" onClick={() => dialog.current.close()}><X aria-hidden="true" /></button>
-        <img src={sitePath(photoPath)} alt={photoCaption} loading="lazy" />
+        <img src={sitePath(photoPath)} alt={withoutAccents(photoCaption)} loading="lazy" />
         <div className="atipax-lightbox-controls">
           <button type="button" aria-label="Foto anterior" onClick={() => movePhoto(-1)}><ArrowLeft aria-hidden="true" /></button>
-          <h3 id="atipax-photo-title" aria-live="polite">{photoCaption}</h3>
+          <h3 id="atipax-photo-title" aria-live="polite">{withoutAccents(photoCaption)}</h3>
           <button type="button" aria-label="Siguiente foto" onClick={() => movePhoto(1)}><ArrowRight aria-hidden="true" /></button>
         </div>
       </div>
