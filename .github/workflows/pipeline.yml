@@ -28,6 +28,7 @@ jobs:
       - run: npm run test:integration
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
+      - run: node tests/integration/kiosk-offline.mjs
   publish:
     if: github.ref == 'refs/heads/main'
     needs: tests

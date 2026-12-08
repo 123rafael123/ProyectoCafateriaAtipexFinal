@@ -6,7 +6,7 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
 
-COPY index.html ./
+COPY index.html vite.config.mjs ./
 COPY public ./public
 COPY src ./src
 

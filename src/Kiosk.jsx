@@ -1,4 +1,4 @@
-import { assetPath } from './lib/sitePaths.js';
+import { assetPath, publicDemo, sitePath } from './lib/sitePaths.js';
 import { discountedCartTotal, fetchPromotions } from './lib/promotions';
 import { KioskVoice } from './KioskVoice';
 import { KioskAttract } from './KioskAttract';
@@ -49,8 +49,30 @@ async function loadMenu() {
     exhaustedOptions: availability.get(product.id) }));
 }
 
+const storedMenuKey = 'atipax-kiosk-catalog-v1';
+
+function readStoredMenu() {
+  try {
+    const menu = JSON.parse(localStorage.getItem(storedMenuKey));
+    return Array.isArray(menu) ? menu : [];
+  } catch { return []; }
+}
+
+async function prepareOfflineKiosk(products) {
+  if (!import.meta.env.PROD || publicDemo || !('serviceWorker' in navigator)) return;
+  try {
+    await navigator.serviceWorker.register(sitePath('/kiosk-worker.js'));
+    const { active } = await navigator.serviceWorker.ready;
+    const urls = products.filter(({ imagen_url }) => imagen_url)
+      .map(({ imagen_url }) => new URL(imagen_url, location.href).href);
+    active?.postMessage({ type: 'cache-kiosk-photos', urls });
+  } catch {
+    // The kiosk still works online when the browser blocks offline storage.
+  }
+}
+
 export function Kiosk() {
-  const [products, setProducts] = useState([]);
+  const [products, setProducts] = useState(readStoredMenu);
   const [promotions, setPromotions] = useState([]);
   const [coupon, setCoupon] = useState(null);
   const [couponCode, setCouponCode] = useState('');
@@ -78,6 +100,7 @@ export function Kiosk() {
   const registerActivity = useRef(null);
   const request = useRef(null);
   const busy = useRef(false);
+  const menuRequest = useRef(0);
   const menuHeading = useRef(null);
   const checkoutHeading = useRef(null);
 
@@ -87,14 +110,26 @@ export function Kiosk() {
   }, [stage, loading]);
 
   const refresh = async () => {
+    const revision = ++menuRequest.current;
     setLoading(true);
-    setCatalogError('');
-    try { setProducts(await loadMenu()); }
-    catch { setCatalogError('No pudimos cargar la carta.'); }
-    finally { setLoading(false); }
+    try {
+      const menu = await loadMenu();
+      if (revision !== menuRequest.current) return;
+      setProducts(menu);
+      setCatalogError('');
+      try { localStorage.setItem(storedMenuKey, JSON.stringify(menu)); } catch { /* Storage can be blocked. */ }
+      void prepareOfflineKiosk(menu);
+    } catch {
+      if (revision === menuRequest.current) setCatalogError('No pudimos actualizar la carta.');
+    } finally {
+      if (revision === menuRequest.current) setLoading(false);
+    }
   };
   useEffect(() => {
-    const connected = () => setOffline(false);
+    const connected = () => {
+      setLoading(true);
+      setOffline(false);
+    };
     const disconnected = () => {
       setTableStatus(null);
       setOffline(true);
@@ -107,7 +142,10 @@ export function Kiosk() {
     };
   }, []);
   useEffect(() => {
-    if (offline) return;
+    if (offline) {
+      setLoading(false);
+      return;
+    }
     refresh();
     fetchPromotions(supabase).then(setPromotions).catch(() => {});
   }, [offline]);
@@ -287,7 +325,7 @@ export function Kiosk() {
   const total = discountedCartTotal(cart, coupon?.rate);
   const submit = async (event, voice = false) => {
     event?.preventDefault();
-    if (busy.current || offline || checkingCoupon || !cart.length || (mode === 'mesa' && (!table || (!tableAvailable && !request.current)))) return false;
+    if (busy.current || offline || loading || catalogError || checkingCoupon || !cart.length || (mode === 'mesa' && (!table || (!tableAvailable && !request.current)))) return false;
     busy.current = true;
     setSending(true);
     setError('');
@@ -349,7 +387,7 @@ export function Kiosk() {
       <KioskVoice products={products} remaining={(product) => cartLimit(product) - units(product.id)} recentProduct={lastVoiceProduct}
         onOrder={addVoiceOrder} onCheckout={openCheckout} onActivity={() => registerActivity.current?.()} paused={Boolean(detail) || sending}
         voiceActions={{
-          ready: !offline && (mode !== 'mesa' || Boolean(table && (tableAvailable || request.current))),
+          ready: !offline && !loading && !catalogError && (mode !== 'mesa' || Boolean(table && (tableAvailable || request.current))),
           signature: JSON.stringify([mode, table, coupon, normalizeCart(cart)]),
           send: () => submit(null, true), chooseTable, remove: removeVoice,
           summary: () => cart.length ? ['Tu pedido.', ...cart.map((item) => {
@@ -386,7 +424,8 @@ export function Kiosk() {
         </button>
       </aside>}
       {loading && !offline && !products.length && <p role="status">Cargando carta…</p>}
-      {catalogError && !products.length && !offline && <div role="alert"><p>{catalogError}</p><button onClick={refresh}>Reintentar</button></div>}
+      {catalogError && !offline && <div role="alert"><p>{catalogError} {products.length > 0 && 'Estas viendo la carta guardada.'}</p>
+        <button disabled={loading} onClick={refresh}>Reintentar</button></div>}
       {products.length > 0 && <div className="kiosk-catalog">
         {Array.from(menuSections, ([name, items]) => <section className="kiosk-catalog-section" key={name} aria-label={name}>
           <h2>{name}</h2>
@@ -471,13 +510,16 @@ export function Kiosk() {
           <div className="kiosk-pay-dock">
             <p className="kiosk-pay-method"><Banknote aria-hidden="true" /><b>Pago en caja</b><span>Efectivo</span></p>
             {offline && <p className="kiosk-connection-note" role="status">Sin internet. Tu pedido sigue aqui. Confirma cuando vuelva la conexion.</p>}
+            {catalogError && !offline && <p className="kiosk-connection-note" role="status">
+              Actualiza la carta antes de confirmar. <button type="button" disabled={loading} onClick={refresh}>Reintentar</button>
+            </p>}
             {error && !offline && <p className="alert" role="alert">{error}</p>}
             <div className="kiosk-review-total">
               <div><span>Total a pagar</span>{coupon && <small>Ahorro {money(subtotal - total)}</small>}</div>
               <strong>{money(total)}</strong>
             </div>
             <button className="kiosk-primary kiosk-pay-submit" type="submit"
-              disabled={sending || offline || checkingCoupon || !count || (choosingTable && (!table || (!tableAvailable && !request.current)))}>
+              disabled={sending || offline || loading || Boolean(catalogError) || checkingCoupon || !count || (choosingTable && (!table || (!tableAvailable && !request.current)))}>
               {sending ? 'Enviando…' : 'Confirmar pedido'} <ArrowRight aria-hidden="true" />
             </button>
           </div>
