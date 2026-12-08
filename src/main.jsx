@@ -41,15 +41,35 @@ const STORE = {
   hours: import.meta.env.VITE_STORE_HOURS || '',
 };
 
-function useRoute() {
-  const [path, setPath] = useState(currentRoute);
-  useEffect(() => { const update = () => setPath(currentRoute()); addEventListener('popstate', update); return () => removeEventListener('popstate', update); }, []);
-  const go = (next) => { history.pushState({}, '', sitePath(next)); setPath(next); scrollTo({ top: 0, behavior: 'smooth' }); };
-  return [path, go];
+function CoffeeCup() {
+  return <span className="atipax-coffee" aria-hidden="true"><span>♥</span></span>;
 }
 
 function App() {
-  const [path, go] = useRoute();
+  const [path, setPath] = useState(currentRoute);
+  const [transitionPath, setTransitionPath] = useState(null);
+  const changePage = (nextPath) => {
+    if (nextPath !== path && !matchMedia('(prefers-reduced-motion: reduce)').matches) setTransitionPath(nextPath);
+    setPath(nextPath);
+  };
+  useEffect(() => {
+    const update = () => changePage(currentRoute());
+    addEventListener('popstate', update);
+    return () => removeEventListener('popstate', update);
+  }, [path]);
+  const go = (next) => {
+    if (next !== path || location.hash || location.search) history.pushState({}, '', sitePath(next));
+    changePage(currentRoute());
+    scrollTo({ top: 0, behavior: 'instant' });
+  };
+  return <>
+    <RoutedPage path={path} go={go} />
+    {transitionPath === path && <div key={path} className="atipax-route-transition" aria-hidden="true"
+      onAnimationEnd={(event) => { if (event.target === event.currentTarget) setTransitionPath(null); }}><CoffeeCup /></div>}
+  </>;
+}
+
+function RoutedPage({ path, go }) {
   const [session, setSession] = useState(null), [profileResult, setProfileResult] = useState(null), [ready, setReady] = useState(false);
   const userId = session?.user.id;
   useEffect(() => {
@@ -110,6 +130,11 @@ function searchable(value) {
 }
 
 function Storefront({ go }) {
+  const follow = (destination) => (event) => {
+    if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    go(destination);
+  };
   const storeMain = useRef(null);
   const [savedIds, setSavedIds] = useState(() => {
     const saved = readOrderStorage('atipax-favorites-v1', []);
@@ -269,7 +294,7 @@ function Storefront({ go }) {
     closeDetail();
   };
   return <div className="site-shell">
-    {publicDemo && <p role="note" className="status-card">Demostracion de Atipax · Los pedidos y pagos reales estan deshabilitados. <a href={sitePath('/kiosco/')}>Abrir kiosco</a></p>}
+    {publicDemo && <p role="note" className="status-card">Demostracion de Atipax · Los pedidos y pagos reales estan deshabilitados. <a href={sitePath('/kiosco/')} onClick={follow('/kiosco/')}>Abrir kiosco</a></p>}
     <header className="site-header">
       <Brand storefront onClick={() => go('/')} />
       <nav aria-label="Navegacion principal">
@@ -288,7 +313,7 @@ function Storefront({ go }) {
     <main ref={storeMain}>
     <StoreHero combos={combos} addCombo={addCombo} onCategory={selectCategory} />
     <StoreCategories categories={categories} onCategory={selectCategory} />
-    <StoreOffers promotions={promos} combos={combos} addCombo={addCombo} loading={loading}
+    <StoreOffers promotions={promos} combos={combos} addCombo={addCombo} loading={loading} onOpenKiosk={follow('/kiosco/')}
       startCombo={(title, entries) => { setCombo({ title, products: entries, selected: [] }); setDetail(entries[0]); }} />
     <StoreHighlights products={products} renderProduct={renderProduct} />
     {notice && <Toast text={withoutAccents(notice)} close={() => setNotice('')} />}
@@ -307,7 +332,7 @@ function Storefront({ go }) {
           <button type="button" className={category === name ? 'active' : ''} aria-pressed={category === name}
             onClick={() => setCategory(name)} key={name}>{withoutAccents(name)}</button>)}</div>
       </div>
-      {loading ? <SkeletonGrid /> : <>
+      {loading ? <div><div className="atipax-catalog-loading" role="status"><CoffeeCup /> Cargando la carta…</div><SkeletonGrid /></div> : <>
         <div className="atipax-menu-results">
           <p className="atipax-menu-count" role="status">{filtered.length} {filtered.length === 1 ? 'producto' : 'productos'}</p>
           <label>Ordenar <select value={sortOrder} onChange={(event) => setSortOrder(event.target.value)}>
@@ -328,12 +353,12 @@ function Storefront({ go }) {
     <section id="nosotros" className="story-section"><img src={sitePath('/assets/ambiente.jpg')} alt="Ambiente interior de Atipax Cafeteria" /><div><span className="eyebrow">NUESTRA CASA</span><h2>Los mejores momentos no tienen prisa.</h2><p>En Atipax creemos que un buen cafe cambia el ritmo del dia. Ven por tu favorito, quedate por el momento.</p><div className="facts"><span>{STORE.hours}</span><span>{STORE.address}</span></div></div></section>
     <section id="ubicacion" className="content-section location"><div><SectionTitle eyebrow="TE ESPERAMOS" title="Encuentranos" /><p>{STORE.address}{STORE.hours && ` · ${STORE.hours}`}</p>{STORE.phone && <a className="secondary-button" href={`https://wa.me/${STORE.phone}`} target="_blank" rel="noreferrer">Escribir por WhatsApp</a>}</div><div className="map-card"><MapPin /><b>{STORE.name}</b><span>{STORE.address}</span></div></section>
     <section className="content-section reviews"><SectionTitle eyebrow="VOCES DE NUESTRA COMUNIDAD" title="Lo que dicen nuestros clientes" /><div className="review-grid">{reviews.map((review) => <article key={review.id}><div className="stars">{'★'.repeat(review.puntuacion)}</div><p>“{withoutAccents(review.comentario)}”</p><b>{review.nombre_publico}</b></article>)}<ReviewForm notify={setNotice} /></div></section>
-  </main><footer><Brand storefront onClick={() => go('/')} /><span>© 2026 Atipax Cafeteria</span><a href={sitePath('/login')} onClick={(event) => { event.preventDefault(); go('/login'); }}>Acceso del equipo</a></footer>
+  </main><footer><Brand storefront onClick={() => go('/')} /><span>© 2026 Atipax Cafeteria</span><a href={sitePath('/login')} onClick={follow('/login')}>Acceso del equipo</a></footer>
     {detail && <ProductDetails key={detail.id} product={detail} editing={editingLine} combo={combo} remaining={cartLimit(detail) - inCart(detail.id) + (editingLine?.cantidad || 0)}
       companion={companion} showCompanion={setDetail} close={closeDetail} add={saveDetail} />}
     {lastOrder?.code && <section className="last-order" aria-label="Ultimo pedido registrado">
       <Check aria-hidden="true" /><div><b>Ultimo pedido registrado</b><p>Codigo <strong>{lastOrder.code}</strong> · {money(lastOrder.total)}</p>
-        {lastOrder.token && <a className="secondary-button" href={sitePath(`/pedido#${lastOrder.token}`)}>Seguir mi pedido</a>}</div>
+        {lastOrder.token && <a className="secondary-button" href={sitePath(`/pedido#${lastOrder.token}`)} onClick={follow(`/pedido#${lastOrder.token}`)}>Seguir mi pedido</a>}</div>
     </section>}
     {quantity > 0 && <button className="mobile-order-button" type="button" aria-haspopup="dialog" onClick={() => setCartOpen(true)}>
       <ShoppingBag aria-hidden="true" /><span>Ver pedido · {quantity}</span><strong>{money(cartTotal(cart))}</strong>
@@ -1044,7 +1069,7 @@ function Empty({ icon: Icon, text }) { return <div className="empty"><Icon /><p>
 function Alert({ text }) { return <div className="alert" role="alert">{text}</div>; }
 function Toast({ text, close }) { useEffect(() => { const id = setTimeout(close, 4500); return () => clearTimeout(id); }, [text]); return <div className="toast" role="status"><Check />{text}<button onClick={close}><X /></button></div>; }
 function Gate({ title, action }) { return <div className="auth-page"><div className="auth-card"><img src={sitePath('/assets/atipax-mark.png')} alt="Atipax" /><h1>{title}</h1><button className="primary-button" onClick={action}>Continuar</button></div></div>; }
-function LoadingScreen() { return <div className="loading-screen"><img src={sitePath('/assets/atipax-mark.png')} alt="" /><span>Cargando Atipax…</span></div>; }
-function SkeletonGrid() { return <div className="product-grid">{[1,2,3,4].map((item) => <div className="skeleton" key={item} />)}</div>; }
+function LoadingScreen() { return <div className="atipax-loading" role="status"><CoffeeCup /><p>Cargando Atipax…</p></div>; }
+function SkeletonGrid() { return <div className="product-grid" aria-hidden="true">{[1,2,3,4].map((item) => <div className="skeleton" key={item} />)}</div>; }
 
 createRoot(document.getElementById('root')).render(<React.StrictMode><App /></React.StrictMode>);

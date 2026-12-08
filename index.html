@@ -12,6 +12,96 @@
     <meta property="og:image" content="/assets/atipax-logo.png" />
     <link rel="icon" type="image/png" href="/assets/atipax-mark.png" />
     <title>Atipax · Cafe para volar</title>
+    <style>
+      .atipax-loading {
+        min-height: 100vh;
+        min-height: 100svh;
+        display: grid;
+        place-content: center;
+        justify-items: center;
+        gap: 1.5rem;
+        padding: 1.5rem;
+        background: radial-gradient(ellipse at 50% 38%, #193e54, #081925 65%);
+        color: #e1f2fa;
+        text-align: center;
+        font: 600 1rem/1.5 system-ui, sans-serif;
+      }
+      .atipax-loading p { margin: 0; }
+      .atipax-coffee {
+        position: relative;
+        display: inline-grid;
+        place-items: center;
+        width: 1em;
+        height: 1em;
+        margin-right: .08em;
+        border-radius: 50%;
+        border: .07em solid #89bdd6;
+        background: radial-gradient(circle, #f4dfbe 0 6%, #ba7852 7% 47%, #7a4331 49% 53%, #ecf5f9 55%);
+        box-shadow: 0 .09em .22em #020e17aa, inset 0 0 0 .025em #354d5b;
+        color: #fff0d4;
+        font: 5.5rem/1 Georgia, serif;
+      }
+      .atipax-coffee::before {
+        content: '';
+        position: absolute;
+        right: -.18em;
+        width: .17em;
+        height: .19em;
+        border: .065em solid #89bdd6;
+        border-radius: 0 .13em .13em 0;
+      }
+      .atipax-coffee span { font-size: .38em; text-shadow: 0 1px 2px #7a4331; }
+      .atipax-route-transition {
+        position: fixed;
+        inset: 0;
+        z-index: 1000;
+        display: grid;
+        place-items: center;
+        pointer-events: none;
+        background: radial-gradient(ellipse at 50% 48%, #173e54, #081925 70%);
+        animation: atipax-page-dissolve 480ms ease-out both;
+      }
+      .atipax-route-transition .atipax-coffee {
+        font-size: 4.75rem;
+        animation: atipax-cup-arrival 480ms ease-out both;
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        .atipax-loading .atipax-coffee { animation: atipax-cup-brew 1.8s ease-in-out infinite; }
+        #atipax-boot { animation: atipax-show-loader 180ms 180ms ease-out both; }
+      }
+      @keyframes atipax-cup-brew {
+        0%, 100% { transform: translateY(0) rotate(-5deg); }
+        50% { transform: translateY(-.08em) rotate(5deg); }
+      }
+      @keyframes atipax-page-dissolve {
+        0% { opacity: .82; }
+        35% { opacity: .74; }
+        100% { opacity: 0; visibility: hidden; }
+      }
+      @keyframes atipax-cup-arrival {
+        from { transform: rotate(-18deg) scale(.74); }
+        to { transform: rotate(10deg) scale(1.08); }
+      }
+      @keyframes atipax-show-loader {
+        from { opacity: 0; }
+        to { opacity: 1; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .atipax-route-transition { display: none; animation: none; }
+      }
+    </style>
   </head>
-  <body><div id="root"></div><script type="module" src="/src/main.jsx"></script></body>
+  <body>
+    <div id="root">
+      <div id="atipax-boot" class="atipax-loading" role="status">
+        <span class="atipax-coffee" aria-hidden="true"><span>♥</span></span>
+        <p>Cargando Atipax…</p>
+      </div>
+    </div>
+    <noscript>
+      <style>#atipax-boot { display: none; }</style>
+      <p class="atipax-loading">Activa JavaScript para abrir Atipax.</p>
+    </noscript>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
 </html>

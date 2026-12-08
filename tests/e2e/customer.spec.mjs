@@ -367,3 +367,53 @@ test('el combo de portada cambia con las flechas y agrega la seleccion', async (
   await expect(cart.getByText('Espresso', { exact:true })).toBeVisible();
   await expect(cart.getByText('Tiramisu en vaso', { exact:true })).toBeVisible();
 });
+
+test('muestra la taza mientras llega la aplicacion y luego mientras carga la carta', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  let releaseScript;
+  let releaseProducts;
+  const scriptGate = new Promise((resolve) => { releaseScript = resolve; });
+  const productGate = new Promise((resolve) => { releaseProducts = resolve; });
+  await page.route('**/src/main.jsx', async (route) => {
+    await scriptGate;
+    await route.continue();
+  });
+  await page.route('**/rest/v1/productos?**', async (route) => {
+    await productGate;
+    await answer(route, products);
+  });
+  try {
+    await page.goto('/', { waitUntil: 'commit' });
+    const boot = page.locator('#atipax-boot');
+    await expect(boot).toBeVisible();
+    await expect(boot.locator('.atipax-coffee')).toHaveCSS('animation-name', 'atipax-cup-brew');
+    releaseScript();
+    await expect(boot).toHaveCount(0);
+    await expect(page.getByText('Cargando la carta…')).toBeVisible();
+    releaseProducts();
+    await expect(page.getByText('Cargando la carta…')).toHaveCount(0);
+    await expect(page.locator('#menu .product-card')).toHaveCount(3);
+  } finally {
+    releaseScript();
+    releaseProducts();
+  }
+});
+
+test('anima el cambio de pagina y omite la transicion con movimiento reducido', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/');
+  const transition = page.locator('.atipax-route-transition');
+  await button(page, 'Equipo').click();
+  await expect(page).toHaveURL(/login$/);
+  await expect(transition).toHaveCSS('animation-name', 'atipax-page-dissolve');
+  await expect(page.getByRole('heading', { name: 'Bienvenido' })).toBeVisible();
+  await expect(transition).toHaveCount(0);
+
+  await page.goBack();
+  await expect(transition).toHaveCSS('animation-name', 'atipax-page-dissolve');
+  await expect(transition).toHaveCount(0);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await button(page, 'Equipo').click();
+  await expect(page).toHaveURL(/login$/);
+  await expect(transition).toHaveCount(0);
+});

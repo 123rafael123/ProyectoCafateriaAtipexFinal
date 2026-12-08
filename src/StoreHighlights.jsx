@@ -139,7 +139,7 @@ export function storeCombos(products, inCart, rows) {
   });
 }
 
-export function StoreOffers({ promotions, combos, addCombo, startCombo, loading }) {
+export function StoreOffers({ promotions, combos, addCombo, startCombo, loading, onOpenKiosk }) {
   return <section id="promos" className="content-section atipax-offers" aria-labelledby="store-offers-title">
     <header className="atipax-section-heading">
       <h2 id="store-offers-title">Promos y combos</h2>
@@ -178,7 +178,7 @@ export function StoreOffers({ promotions, combos, addCombo, startCombo, loading 
             {Number(promo.descuento) > 0 && <span className="atipax-promo-rate">{promo.descuento}% de descuento</span>}
             <h4>{withoutAccents(promo.titulo)}</h4>
             {promo.descripcion && <p>{withoutAccents(promo.descripcion)}</p>}
-            {promo.codigo && <a className="atipax-promo-code" href={sitePath('/kiosco/')}><span>Codigo para el kiosco</span><strong>{promo.codigo} <ArrowRight aria-hidden="true" /></strong></a>}
+            {promo.codigo && <a className="atipax-promo-code" href={sitePath('/kiosco/')} onClick={onOpenKiosk}><span>Codigo para el kiosco</span><strong>{promo.codigo} <ArrowRight aria-hidden="true" /></strong></a>}
           </div>
         </article>)}
       </div>

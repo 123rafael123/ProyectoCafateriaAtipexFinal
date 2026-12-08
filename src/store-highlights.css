@@ -337,3 +337,24 @@
 @media(prefers-reduced-motion:no-preference) {
   .atipax-hero-slide { animation:atipax-fade-in .42s ease-out both; }
 }
+
+.atipax-catalog-loading {
+  display: inline-flex;
+  align-items: center;
+  gap: .65rem;
+  margin-bottom: 1rem;
+  padding: .45rem .85rem;
+  border: 1px solid #bdd9e6;
+  border-radius: 999px;
+  background: #f7fcff;
+  color: #20506a;
+  font-size: .9rem;
+  font-weight: 700;
+}
+.atipax-catalog-loading .atipax-coffee { font-size: 1.65rem; }
+@media (prefers-reduced-motion: no-preference) {
+  .atipax-catalog-loading .atipax-coffee { animation: atipax-cup-brew 1.8s ease-in-out infinite; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .menu-section .skeleton { animation: none; }
+}
