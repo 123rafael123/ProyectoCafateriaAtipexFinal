@@ -38,6 +38,12 @@ try {
   });
   const { port } = server.httpServer.address();
   const kiosk = 'http://127.0.0.1:' + port + base + 'kiosco/';
+  const model = await fetch(new URL('../voice/vosk-model-small-es-0.42.bin', kiosk), {
+    headers: { Range: 'bytes=0-1' },
+  });
+  assert.equal(model.status, 206);
+  assert.deepEqual([...new Uint8Array(await model.arrayBuffer())], [0x1f, 0x8b]);
+
   context = await launch();
 
   const first = await context.newPage();

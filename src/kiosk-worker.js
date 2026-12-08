@@ -39,6 +39,15 @@ self.addEventListener('fetch', (event) => {
       const cache = await caches.open(cacheName);
       return (await cache.match(shell)) || Response.error();
     })());
+  } else if (request.destination === 'script' && url.pathname.startsWith(base.pathname + 'assets/vosk-')) {
+    event.respondWith((async () => {
+      const cache = await caches.open(cacheName);
+      const cached = await cache.match(url.href, { ignoreVary: true });
+      if (cached) return cached;
+      const response = await fetch(request);
+      if (response.ok) await cache.put(url.href, response.clone()).catch(() => {});
+      return response;
+    })());
   } else if (assets.has(url.href) || (request.destination === 'image' && isPhoto(url.href))) {
     event.respondWith((async () => {
       const cache = await caches.open(cacheName);

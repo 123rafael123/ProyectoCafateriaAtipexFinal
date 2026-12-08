@@ -9,7 +9,9 @@ import { speakableKioskText } from './lib/kioskPronunciation';
 const statusText = {
   idle: 'Pulsa y habla después del tono. Puedes decir «dime todos los productos».',
   opening: 'Abriendo micrófono… Permite el acceso si te lo pide.',
-  loading: 'Preparando la voz en este dispositivo… La primera vez puede tardar.',
+  loading: 'Comprobando la voz guardada…',
+  downloading: 'Descargando la voz',
+  initializing: 'Iniciando el reconocimiento de voz…',
   listening: 'Escuchando… Habla ahora.',
   processing: 'Anotando tu pedido…',
   replying: 'Contestando…',
@@ -31,6 +33,8 @@ function preferredSpanishVoice(voices) {
 export function KioskVoice({ products, remaining, recentProduct, onOrder, onCheckout, onActivity, paused, voiceActions }) {
   const [message, setMessage] = useState('');
   const [status, setStatus] = useState('idle');
+  const [download, setDownload] = useState(0);
+  const hint = status === 'downloading' ? statusText.downloading + ' · ' + download + '%' : statusText[status];
   const capture = useRef(null);
   const pendingReply = useRef(null);
   const sendConfirmation = useRef(null);
@@ -209,7 +213,7 @@ export function KioskVoice({ products, remaining, recentProduct, onOrder, onChec
       : (order.updating ? '¡Ya actualicé los extras de ' : '¡Listo! Anoté ') + item + '.';
     const offer = suggestions ? ' Puedes elegir ' + suggestions + '. ¿Te pongo algo?' : ' ¿Algo más?';
     const text = confirmation + ' ' + money(total) + '.' + offer;
-    continueAfterReply(text, confirmation + offer + ' Para revisar, di «aceptar pedido».');
+    continueAfterReply(text, confirmation + ' ' + total.toFixed(2) + ' bolivianos.' + offer + ' Para revisar, di «aceptar pedido».');
   }
   function start(followUp = false) {
     if (capture.current || pendingReply.current || latestOrder.current.paused) return;
@@ -221,7 +225,10 @@ export function KioskVoice({ products, remaining, recentProduct, onOrder, onChec
     const { products, recentProduct } = latestOrder.current;
     capture.current = captureKioskSpeech({
       grammar: kioskSpeechGrammar(products, recentProduct),
-      onStatus: setStatus,
+      onStatus: (next, progress) => {
+        setStatus(next);
+        if (next === 'downloading') setDownload(progress);
+      },
       onResult: (text, { unclear } = {}) => {
         capture.current = null;
         setStatus('idle');
@@ -257,6 +264,6 @@ export function KioskVoice({ products, remaining, recentProduct, onOrder, onChec
       {busy ? <Square aria-hidden="true" /> : <Mic aria-hidden="true" />}
       {busy ? 'Detener voz' : 'Pedir por voz'}
     </button>
-    <p role="status" aria-live={status === 'replying' ? 'off' : 'polite'}>{message && status !== 'idle' && status !== 'replying' && <><strong>{statusText[status]}</strong><br /></>}{message || statusText[status]}</p>
+    <p role="status" aria-live={status === 'replying' ? 'off' : 'polite'}>{message && status !== 'idle' && status !== 'replying' && <><strong>{hint}</strong><br /></>}{message || hint}</p>
   </section>;
 }
