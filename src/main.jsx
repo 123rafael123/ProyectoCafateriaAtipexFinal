@@ -109,6 +109,7 @@ function searchable(value) {
 }
 
 function Storefront({ go }) {
+  const storeMain = useRef(null);
   const [savedIds, setSavedIds] = useState(() => {
     const saved = readOrderStorage('atipax-favorites-v1', []);
     return new Set(Array.isArray(saved) ? saved : []);
@@ -169,6 +170,20 @@ function Storefront({ go }) {
     } catch (error) { setNotice(`No pudimos cargar el menú: ${error.message}`); } finally { setLoading(false); }
   };
   useEffect(() => { load(); }, []);
+  useEffect(() => {
+    if (loading || !window.IntersectionObserver || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const observer = new IntersectionObserver((entries) => {
+      for (const { target, isIntersecting } of entries) {
+        if (!isIntersecting) continue;
+        target.classList.add('atipax-in-view');
+        observer.unobserve(target);
+      }
+    }, { threshold: 0.12 });
+    storeMain.current.querySelectorAll('.atipax-shortcuts a, .atipax-combo, .atipax-promo, .atipax-gallery-grid figure')
+      .forEach((tile) => observer.observe(tile));
+    return () => observer.disconnect();
+  }, [loading]);
+
   const categories = ['Todos', ...new Set(products.map((item) => item.categoria))];
   const selectCategory = (name) => { setCategory(name); setQuery(''); setSavedOnly(false); };
   const combos = storeCombos(products, inCart, comboRows);
@@ -237,7 +252,24 @@ function Storefront({ go }) {
     }
     closeDetail();
   };
-  return <div className="site-shell">{publicDemo && <p role="note" className="status-card">Demostración de Atipax · Los pedidos y pagos reales están deshabilitados. <a href={sitePath('/kiosco/')}>Abrir kiosco</a></p>}<header className="site-header"><Brand onClick={() => go('/')} /><nav aria-label="Navegación principal"><a href="#menu">Menú</a><a href="#promos">Promos y combos</a><a href="#nosotros">Nosotros</a><a href="#ubicacion">Ubicación</a></nav><div className="header-actions"><button className="ghost-button" onClick={() => go('/login')}><LogIn /> Equipo</button><button className="cart-button" aria-haspopup="dialog" onClick={() => setCartOpen(true)} aria-label={`Abrir pedido con ${quantity} productos`}><ShoppingBag aria-hidden="true" /><span>{quantity}</span></button></div></header><main>
+  return <div className="site-shell">
+    {publicDemo && <p role="note" className="status-card">Demostración de Atipax · Los pedidos y pagos reales están deshabilitados. <a href={sitePath('/kiosco/')}>Abrir kiosco</a></p>}
+    <header className="site-header">
+      <Brand onClick={() => go('/')} />
+      <nav aria-label="Navegación principal">
+        <a href="#menu" onClick={() => selectCategory('Todos')}>Menú</a>
+        <a href="#promos">Promos y combos</a>
+        <a href="#nosotros">Nosotros</a>
+        <a href="#ubicacion">Ubicación</a>
+      </nav>
+      <div className="header-actions">
+        <button className="ghost-button" onClick={() => go('/login')}><LogIn /> Equipo</button>
+        <button className="cart-button" aria-haspopup="dialog" onClick={() => setCartOpen(true)} aria-label={`Abrir pedido con ${quantity} productos`}>
+          <ShoppingBag aria-hidden="true" /><span key={quantity} className={quantity ? 'atipax-cart-count' : undefined}>{quantity}</span>
+        </button>
+      </div>
+    </header>
+    <main ref={storeMain}>
     <StoreHero featured={combos.find(({ featured }) => featured)} addCombo={addCombo} onCategory={selectCategory} />
     <StoreCategories categories={categories} onCategory={selectCategory} />
     <StoreOffers promotions={promos} combos={combos} addCombo={addCombo} loading={loading}

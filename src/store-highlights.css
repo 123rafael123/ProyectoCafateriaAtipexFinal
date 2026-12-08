@@ -165,3 +165,47 @@
   .site-shell .atipax-menu-tools .chips { flex-wrap:nowrap; overflow-x:auto; padding:.18rem .2rem .45rem; scrollbar-color:#a6bac4 transparent; }
   .atipax-menu-tools .chips button { flex:none; white-space:nowrap; }
 }
+
+
+.site-shell .site-header nav a { display:flex; align-items:center; min-height:42px; font-weight:700; white-space:nowrap; }
+.site-shell .site-header a:focus-visible { outline:2px solid #1d6986; outline-offset:2px; }
+@media(max-width:980px) {
+  .site-shell .site-header { display:grid; grid-template-columns:1fr auto; grid-template-rows:54px auto; height:auto; padding-inline:1rem; }
+  .site-shell .site-header .header-actions { grid-column:2; grid-row:1; }
+  .site-shell .site-header nav { grid-column:1/-1; grid-row:2; display:grid; grid-template-columns:.7fr 1.4fr 1fr 1fr; gap:.3rem; padding:.15rem 0 .5rem; border-top:1px solid #e5edf1; }
+  .site-shell .site-header nav a { min-height:40px; justify-content:center; text-align:center; color:#173548; border-radius:.6rem; background:#edf5f7; font-size:clamp(.7rem,2.5vw,.9rem); }
+  .site-shell .site-header nav a:hover { background:#dbeef3; }
+  .site-shell :is(#menu, #promos, #combos, #nosotros, #ubicacion) { scroll-margin-top:7.1rem; }
+}
+
+@media(prefers-reduced-motion:no-preference) {
+  .atipax-hero-copy { animation:atipax-intro .65s ease-out both; }
+  .atipax-hero-photo { animation:atipax-photo-enter .85s cubic-bezier(.2,.7,.2,1) both; }
+  .atipax-in-view { animation:atipax-intro .52s ease-out both; }
+  .atipax-in-view:nth-child(2) { animation-delay:.08s; }
+  .atipax-in-view:nth-child(3) { animation-delay:.16s; }
+  .atipax-in-view:nth-child(4) { animation-delay:.22s; }
+  .cart-button .atipax-cart-count { animation:atipax-cart-pop .42s ease-out both; }
+  .site-shell .order-cart[open] .order-cart__surface { animation:atipax-drawer-in .3s ease-out both; }
+  .site-shell .toast { animation:atipax-intro .25s ease-out both; }
+}
+@media(prefers-reduced-motion:reduce) {
+  html:has(.site-shell) { scroll-behavior:auto; }
+  .site-shell :is(a,button,img) { transition:none; }
+}
+@keyframes atipax-intro {
+  from { opacity:0; transform:translateY(18px); }
+  to { opacity:1; transform:translateY(0); }
+}
+@keyframes atipax-photo-enter {
+  from { opacity:0; transform:translateX(14px) scale(.97); }
+  to { opacity:1; transform:translateX(0) scale(1); }
+}
+@keyframes atipax-cart-pop {
+  0%,100% { transform:scale(1); }
+  45% { transform:scale(1.26); }
+}
+@keyframes atipax-drawer-in {
+  from { opacity:.55; transform:translateX(28px); }
+  to { opacity:1; transform:translateX(0); }
+}

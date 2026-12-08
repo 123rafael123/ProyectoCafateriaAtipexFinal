@@ -285,3 +285,18 @@ test('el pedido web muestra un QR y un enlace privado para seguirlo', async ({ p
   await expect(page.getByText('QA-WEB', {exact:false})).toBeVisible();
   await expect(page.locator('[aria-current=step]')).toHaveText('Preparando');
 });
+
+test('la navegación principal sigue visible en un celular estrecho y respeta movimiento reducido', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 780 });
+  await page.goto('/');
+  const nav = page.getByRole('navigation', {name:'Navegación principal'});
+  for (const name of ['Menú','Promos y combos','Nosotros','Ubicación']) {
+    await expect(nav.getByRole('link', { name, exact:true })).toBeVisible();
+  }
+  await expect(page.locator('.atipax-hero-photo')).toHaveCSS('animation-name', 'none');
+  await page.emulateMedia({ reducedMotion:'no-preference' });
+  await expect(page.locator('.atipax-hero-photo')).toHaveCSS('animation-name', 'atipax-photo-enter');
+  await nav.getByRole('link', { name:'Menú', exact:true }).click();
+  await expect(page).toHaveURL(/#menu$/);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+});
