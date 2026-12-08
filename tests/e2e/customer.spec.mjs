@@ -197,7 +197,7 @@ test('la tienda móvil desliza favoritos, cambia de video y muestra sugerencias 
   await favorites.getByRole('button', { name:'Siguiente favorito' }).click();
   await expect.poll(() => favorites.locator('#favorites-track').evaluate((track) => track.scrollLeft)).toBeGreaterThan(0);
   const videos = page.getByRole('region', { name:'De la barra a tu mesa' });
-  await videos.getByRole('button',{name:'De la carta'}).click();
+  await videos.getByRole('button',{name:'De la carta',exact:true}).click();
   await expect(videos.locator('video')).toHaveAttribute('src', /kiosco-productos\.mp4/);
   const item = page.locator('#menu .product-card').filter({has:page.getByRole('heading',{name:'Brownie',exact:true})});
   await item.getByRole('button',{name:'Agregar',exact:true}).click();
@@ -310,4 +310,19 @@ test('la navegación principal sigue visible en un celular estrecho y respeta mo
   await nav.getByRole('link', { name:'Menú', exact:true }).click();
   await expect(page).toHaveURL(/#menu$/);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+});
+
+test('la carta ordena precios y la galería amplía fotos en móvil', async ({ page }) => {
+  await page.setViewportSize({ width:390,height:844 });
+  await page.goto('/');
+  const menu = page.locator('#menu');
+  await menu.getByLabel('Ordenar').selectOption('high');
+  await expect(menu.locator('.product-card h3').first()).toHaveText('Latte agotado');
+  await page.getByRole('button',{name:'Ampliar: La barra'}).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('img',{name:'La barra'})).toBeVisible();
+  await dialog.getByRole('button',{name:'Siguiente foto'}).click();
+  await expect(dialog.getByRole('img',{name:'Café recién servido'})).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
 });

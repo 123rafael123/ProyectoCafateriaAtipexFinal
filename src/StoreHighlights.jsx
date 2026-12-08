@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowDownRight, ArrowLeft, ArrowRight, Banknote, Coffee, GlassWater, MapPin, ShoppingBag, IceCreamCone, Play, Plus, Sandwich, SlidersHorizontal, TicketPercent } from 'lucide-react';
+import { ArrowDownRight, ArrowLeft, ArrowRight, Banknote, Coffee, GlassWater, MapPin, ShoppingBag, IceCreamCone, Play, Plus, Sandwich, SlidersHorizontal, Snowflake, TicketPercent, X } from 'lucide-react';
 import { assetPath, sitePath } from './lib/sitePaths.js';
 import { cartLimit, money } from './lib/format';
 import { configuredProduct, initialProductExtras, productOptionGroups } from './lib/productOptions';
@@ -17,6 +17,8 @@ const shortcuts = [
   ['Emparedados', Sandwich, '/assets/productos/pollo-pesto.jpg'],
   ['Batidos', GlassWater, '/assets/productos/batido-frutilla.jpg'],
   ['Postres', IceCreamCone, '/assets/productos/tiramisu.jpg'],
+  ['Bebidas frías', Snowflake, '/assets/productos/cold-brew.jpg'],
+  ['Helados', IceCreamCone, '/assets/productos/copa-chocolate.jpg'],
 ];
 
 export function StoreHero({ featured, addCombo, onCategory }) {
@@ -34,9 +36,11 @@ export function StoreHero({ featured, addCombo, onCategory }) {
         <a className="atipax-hero-link" href="#promos">Ver promos y combos <ArrowRight aria-hidden="true" /></a>
       </div>
     </div>
-    <div className="atipax-hero-photo">
-      <img src={sitePath('/assets/pausa-dulce.jpg')} alt="Capuchino y brownie servidos juntos en vajilla azul" fetchPriority="high" />
-    </div>
+    <figure className="atipax-hero-photo">
+      <img src={sitePath('/assets/pausa-dulce.jpg')} alt="Capuchino y brownie servidos juntos en vajilla azul"
+        width="1448" height="1086" fetchPriority="high" />
+      <figcaption><Coffee aria-hidden="true" /><span>Capuchino y brownie</span></figcaption>
+    </figure>
   </section>;
 }
 
@@ -162,7 +166,15 @@ const gallery = [
 
 export function StoreFilms() {
   const [selected, setSelected] = useState(0);
+  const [photoIndex, setPhotoIndex] = useState(0);
+  const dialog = useRef(null);
   const film = films[selected];
+  const [photoPath, photoCaption] = gallery[photoIndex];
+  const movePhoto = (direction) => setPhotoIndex((index) => (index + direction + gallery.length) % gallery.length);
+  const openPhoto = (index) => {
+    setPhotoIndex(index);
+    dialog.current.showModal();
+  };
   return <section className="content-section atipax-gallery" aria-labelledby="atipax-film-title">
     <div className="atipax-film">
       <div className="atipax-film-copy">
@@ -178,11 +190,30 @@ export function StoreFilms() {
         poster={sitePath(film.poster)} src={sitePath(film.video)} aria-label={film.name} />
     </div>
     <div className="atipax-gallery-grid">
-      {gallery.map(([path, caption]) => <figure key={path}>
-        <img src={sitePath(path)} alt="" loading="lazy" decoding="async" />
+      {gallery.map(([path, caption], index) => <figure key={path}>
+        <button type="button" aria-label={`Ampliar: ${caption}`} onClick={() => openPhoto(index)}>
+          <img src={sitePath(path)} alt="" loading="lazy" decoding="async" />
+          <span className="atipax-photo-zoom"><Plus aria-hidden="true" /></span>
+        </button>
         <figcaption>{caption}</figcaption>
       </figure>)}
     </div>
+    <dialog className="atipax-lightbox" ref={dialog} aria-labelledby="atipax-photo-title"
+      onClick={(event) => { if (event.target === event.currentTarget) dialog.current.close(); }}
+      onKeyDown={(event) => {
+        if (event.key === 'ArrowLeft') movePhoto(-1);
+        if (event.key === 'ArrowRight') movePhoto(1);
+      }}>
+      <div className="atipax-lightbox-body">
+        <button type="button" className="atipax-lightbox-close" aria-label="Cerrar foto" onClick={() => dialog.current.close()}><X aria-hidden="true" /></button>
+        <img src={sitePath(photoPath)} alt={photoCaption} loading="lazy" />
+        <div className="atipax-lightbox-controls">
+          <button type="button" aria-label="Foto anterior" onClick={() => movePhoto(-1)}><ArrowLeft aria-hidden="true" /></button>
+          <h3 id="atipax-photo-title" aria-live="polite">{photoCaption}</h3>
+          <button type="button" aria-label="Siguiente foto" onClick={() => movePhoto(1)}><ArrowRight aria-hidden="true" /></button>
+        </div>
+      </div>
+    </dialog>
   </section>;
 }
 

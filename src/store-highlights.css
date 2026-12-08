@@ -2,8 +2,9 @@
 .site-shell :is(#menu, #promos, #combos, #nosotros, #ubicacion) { scroll-margin-top: 5.5rem; }
 .atipax-hero {
   display:grid; grid-template-columns:minmax(0,.95fr) minmax(0,1.05fr); align-items:center;
-  gap:clamp(1.5rem,5vw,5rem); color:#fff9ef; background:#102c3b;
-  min-height:clamp(30rem,66vh,45rem);
+  gap:clamp(1.5rem,5vw,5rem); color:#fff9ef;
+  min-height:clamp(32rem,68vh,47rem);
+  background:radial-gradient(ellipse at 20% 14%,#234a5a 0%,#143544 43%,#0d2634 86%);
   padding:clamp(2rem,5vw,5rem) max(6vw,calc((100vw - 1300px)/2));
 }
 .atipax-hero-copy { min-width:0; }
@@ -16,13 +17,13 @@
 .atipax-hero .primary-button { color:#122d3b; background:#f5cf99; box-shadow:none; min-height:48px; }
 .atipax-hero-link { display:inline-flex; align-items:center; gap:.5rem; min-height:44px; color:#fff9ef; text-decoration:underline; text-underline-offset:.25em; }
 
-.atipax-hero-photo { min-width:0; }
-.atipax-hero-photo img { display:block; width:100%; aspect-ratio:4/3; object-fit:cover; border:1px solid #f5cf9945; border-radius:1rem 4rem 1rem 1rem; }
+.atipax-hero-photo { position:relative; min-width:0; margin:0; isolation:isolate; }
+.atipax-hero-photo img { display:block; width:100%; aspect-ratio:4/3; object-fit:cover; border:1px solid #f5cf9966; border-radius:1.2rem 4rem 1.2rem 1.2rem; box-shadow:0 1.5rem 4rem #06132066; }
 .atipax-categories { padding-block:clamp(1.4rem,4vw,3.5rem); }
-.atipax-shortcuts { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:clamp(.65rem,2vw,1.2rem); }
-.atipax-shortcuts a { min-width:0; display:grid; overflow:hidden; border-radius:1rem; color:#fff9ef; background:#163645; }
-.atipax-shortcuts img { display:block; width:100%; aspect-ratio:1.45; object-fit:cover; }
-.atipax-shortcuts a span { display:flex; align-items:center; gap:.5rem; font-weight:700; min-height:46px; padding:.5rem .65rem; }
+.atipax-shortcuts { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,10.5rem),1fr)); gap:clamp(.65rem,2vw,1.2rem); }
+.atipax-shortcuts a { min-width:0; position:relative; display:grid; overflow:hidden; border-radius:1rem; color:#fff9ef; background:#163645; isolation:isolate; }
+.atipax-shortcuts img { display:block; width:100%; aspect-ratio:1.1; object-fit:cover; }
+.atipax-shortcuts a span { position:absolute; inset:auto 0 0; display:flex; align-items:center; gap:.4rem; font-weight:750; min-height:58px; padding:1rem .65rem .58rem; background:linear-gradient(transparent,#091e2a 72%); font-size:clamp(.8rem,1.2vw,1rem); }
 .atipax-shortcuts a svg { flex:none; }
 .atipax-shortcuts a svg:last-child { margin-left:auto; }
 .atipax-shortcuts a:hover { background:#235268; }
@@ -227,4 +228,45 @@
   .atipax-pickup { grid-template-columns:1fr; }
   .atipax-pickup-photo { min-height:clamp(11rem,55vw,19rem); border-radius:1.25rem 1.25rem 0 0; }
   .atipax-pickup-copy { border-radius:0 0 1.25rem 1.25rem; }
+}
+
+
+.site-shell .site-header { background:#fffdf6f5; border-color:#e8ddd0; }
+.site-shell .site-header .brand span { display:grid; }
+.site-shell .site-header .brand small { color:#315b6b; }
+.site-shell .site-header .cart-button { display:inline-flex; justify-content:center; width:auto; min-width:44px; gap:.45rem; padding:0 .75rem; border-radius:2rem; background:#173a4b; color:#fff9ed; box-shadow:none; }
+.site-shell .site-header .cart-button .atipax-cart-label { position:static; background:none; color:inherit; width:auto; height:auto; border:0; padding:0 .1rem; font-size:.86rem; font-weight:750; }
+.site-shell .site-header .cart-button .atipax-cart-count { background:#f5cf99; color:#173548; }
+.atipax-hero-photo figcaption { position:absolute; bottom:.85rem; left:.85rem; display:flex; align-items:center; gap:.45rem; padding:.46rem .7rem; border:1px solid #fff4dd70; border-radius:2rem; background:#102b3beb; color:#fff9ed; font-size:.84rem; }
+.site-shell .atipax-categories { padding-block:clamp(1.5rem,4vw,3.5rem); }
+.site-shell .menu-section { background:#f2ede4; }
+.atipax-menu-results { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:.4rem .8rem; margin:.85rem 0 1rem; }
+.atipax-menu-results .atipax-menu-count { margin:0; }
+.atipax-menu-results label { display:flex; align-items:center; gap:.45rem; color:#294e5e; font-size:.85rem; font-weight:700; }
+.atipax-menu-results select { min-height:44px; padding:.4rem .75rem; border:1px solid #c8d8dc; border-radius:.65rem; color:#173548; background:#fffdf8; }
+.site-shell .product-card { border-color:#ded5c8; background:#fffdfa; }
+.site-shell .product-body button { border-radius:2rem; background:#e3eef0; color:#184b5e; }
+.site-shell .product-body button:hover:enabled { background:#cde4e8; }
+.atipax-gallery-grid figure > button { display:block; position:relative; width:100%; padding:0; border:0; overflow:hidden; background:#153747; color:#fff9ed; }
+.atipax-gallery-grid figure > button:focus-visible { outline:3px solid #f5cf99; outline-offset:-4px; }
+.atipax-photo-zoom { position:absolute; bottom:.5rem; right:.5rem; display:grid; place-items:center; width:2rem; height:2rem; border-radius:50%; background:#173548eb; }
+.atipax-lightbox { width:min(54rem,calc(100% - 1.25rem)); max-height:calc(100dvh - 1.25rem); padding:0; border:1px solid #f5cf9944; border-radius:1rem; background:#0e2c3c; color:#fff9ed; }
+.atipax-lightbox::backdrop { background:#081723db; }
+.atipax-lightbox-body { position:relative; }
+.atipax-lightbox img { width:100%; max-height:calc(100dvh - 7rem); display:block; object-fit:contain; }
+.atipax-lightbox button { display:grid; place-items:center; min-width:44px; min-height:44px; padding:0; border:1px solid #f5cf9944; border-radius:50%; background:#173a4b; color:#fff9ed; }
+.atipax-lightbox button:hover { background:#25556b; }
+.atipax-lightbox-close { position:absolute; top:.65rem; right:.65rem; }
+.atipax-lightbox-controls { display:grid; grid-template-columns:44px minmax(0,1fr) 44px; align-items:center; text-align:center; gap:.5rem; padding:.65rem .85rem; }
+.atipax-lightbox-controls h3 { margin:0; }
+@media(max-width:735px) {
+  .site-shell .site-header .cart-button { width:44px; padding:0; }
+  .site-shell .site-header .cart-button .atipax-cart-label { display:none; }
+  .atipax-hero { min-height:auto; }
+  .atipax-hero-photo figcaption { bottom:.6rem; left:.6rem; font-size:.75rem; }
+  .atipax-shortcuts img { aspect-ratio:1.42; }
+}
+@media(prefers-reduced-motion:no-preference) {
+  .atipax-shortcuts img,.atipax-gallery-grid img { transition:transform .36s ease; }
+  .atipax-shortcuts a:hover img,.atipax-gallery-grid button:hover img { transform:scale(1.06); }
 }

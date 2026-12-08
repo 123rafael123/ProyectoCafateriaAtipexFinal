@@ -115,6 +115,7 @@ function Storefront({ go }) {
     return new Set(Array.isArray(saved) ? saved : []);
   });
   const [savedOnly, setSavedOnly] = useState(false);
+  const [sortOrder, setSortOrder] = useState('recommended');
   useEffect(() => { writeOrderStorage('atipax-favorites-v1', [...savedIds]); }, [savedIds]);
   const toggleSaved = (id) => setSavedIds((current) => {
     const next = new Set(current);
@@ -197,6 +198,11 @@ function Storefront({ go }) {
     const text = searchable(`${item.nombre} ${item.descripcion || ''}`);
     return searchTerms.every((term) => text.includes(term));
   });
+  if (sortOrder !== 'recommended') {
+    filtered.sort((left, right) => sortOrder === 'name'
+      ? left.nombre.localeCompare(right.nombre, 'es')
+      : (Number(left.precio) - Number(right.precio)) * (sortOrder === 'high' ? -1 : 1));
+  }
   const toggleSavedFilter = () => {
     selectCategory('Todos');
     setSavedOnly(!savedOnly);
@@ -265,7 +271,7 @@ function Storefront({ go }) {
       <div className="header-actions">
         <button className="ghost-button" onClick={() => go('/login')}><LogIn /> Equipo</button>
         <button className="cart-button" aria-haspopup="dialog" onClick={() => setCartOpen(true)} aria-label={`Abrir pedido con ${quantity} productos`}>
-          <ShoppingBag aria-hidden="true" /><span key={quantity} className={quantity ? 'atipax-cart-count' : undefined}>{quantity}</span>
+          <ShoppingBag aria-hidden="true" /><span className="atipax-cart-label">Mi pedido</span><span key={quantity} className={quantity ? 'atipax-cart-count' : undefined}>{quantity}</span>
         </button>
       </div>
     </header>
@@ -277,7 +283,7 @@ function Storefront({ go }) {
     <StoreHighlights products={products} renderProduct={renderProduct} />
     {notice && <Toast text={notice} close={() => setNotice('')} />}
     <section id="menu" className="content-section menu-section">
-      <SectionTitle eyebrow="DE NUESTRA BARRA A TU MESA" title="Elige tu favorito" />
+      <header className="atipax-section-heading"><h2>La carta de Atipax</h2></header>
       <div className="menu-tools atipax-menu-tools">
         <div className="atipax-menu-search">
           <label className="search-box"><Search aria-hidden="true" />
@@ -292,7 +298,15 @@ function Storefront({ go }) {
             onClick={() => setCategory(name)} key={name}>{name}</button>)}</div>
       </div>
       {loading ? <SkeletonGrid /> : <>
-        <p className="atipax-menu-count" role="status">{filtered.length} {filtered.length === 1 ? 'producto' : 'productos'}</p>
+        <div className="atipax-menu-results">
+          <p className="atipax-menu-count" role="status">{filtered.length} {filtered.length === 1 ? 'producto' : 'productos'}</p>
+          <label>Ordenar <select value={sortOrder} onChange={(event) => setSortOrder(event.target.value)}>
+            <option value="recommended">Orden de la carta</option>
+            <option value="low">Menor precio</option>
+            <option value="high">Mayor precio</option>
+            <option value="name">Nombre (A–Z)</option>
+          </select></label>
+        </div>
         {filtered.length ? <div className="product-grid">{filtered.map(renderProduct)}</div>
           : savedOnly && !savedCount
             ? <Empty icon={Heart} text="Toca el corazón de un producto para guardarlo aquí." />
