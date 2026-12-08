@@ -13,7 +13,7 @@ import { loadAvailability } from './lib/sales';
 import { CashShifts, Ingredients } from './Operaciones';
 import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { BarChart3, Bell, ChefHat, Check, ChevronRight, Coffee, History, LogIn, LogOut, MapPin, MessageCircle, Monitor, Package, Plus, RefreshCw, Search, ShieldCheck, ShoppingBag, Star, Trash2, Users, X } from 'lucide-react';
+import { BarChart3, Bell, ChefHat, Check, ChevronRight, Coffee, Heart, History, LogIn, LogOut, MapPin, MessageCircle, Monitor, Package, Plus, RefreshCw, Search, ShieldCheck, ShoppingBag, Star, Trash2, Users, X } from 'lucide-react';
 import { OrderCart } from './OrderCart.jsx';
 import { KitchenQueue } from './KitchenQueue';
 import { useOrderAlerts } from './lib/orderAlerts';
@@ -101,7 +101,23 @@ function writeOrderStorage(key, value) {
   try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* Storage may be unavailable. */ }
 }
 
+function searchable(value) {
+  return value.trim().toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
+}
+
 function Storefront({ go }) {
+  const [savedIds, setSavedIds] = useState(() => {
+    const saved = readOrderStorage('atipax-favorites-v1', []);
+    return new Set(Array.isArray(saved) ? saved : []);
+  });
+  const [savedOnly, setSavedOnly] = useState(false);
+  useEffect(() => { writeOrderStorage('atipax-favorites-v1', [...savedIds]); }, [savedIds]);
+  const toggleSaved = (id) => setSavedIds((current) => {
+    const next = new Set(current);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    return next;
+  });
   const [detail, setDetail] = useState(null);
   const [combo, setCombo] = useState(null);
   const [editingLine, setEditingLine] = useState(null);
@@ -148,11 +164,26 @@ function Storefront({ go }) {
   };
   useEffect(() => { load(); }, []);
   const categories = ['Todos', ...new Set(products.map((item) => item.categoria))];
-  const selectCategory = (name) => { setCategory(name); setQuery(''); };
+  const selectCategory = (name) => { setCategory(name); setQuery(''); setSavedOnly(false); };
   const combos = storeCombos(products, inCart);
   const companion = detail && !editingLine && !combo && !detailFromCart && combos
     .find(({ entries }) => entries.some(({ id }) => id === detail.id))?.entries.find((entry) => entry.id !== detail.id && cartLimit(entry) > 0);
-  const filtered = products.filter((item) => (category === 'Todos' || item.categoria === category) && `${item.nombre} ${item.descripcion || ''}`.toLowerCase().includes(query.toLowerCase()));
+  const searchTerms = searchable(query).split(/\s+/);
+  const savedCount = products.filter(({ id }) => savedIds.has(id)).length;
+  const filtered = products.filter((item) => {
+    if (savedOnly && !savedIds.has(item.id)) return false;
+    if (category !== 'Todos' && item.categoria !== category) return false;
+    const text = searchable(`${item.nombre} ${item.descripcion || ''}`);
+    return searchTerms.every((term) => text.includes(term));
+  });
+  const toggleSavedFilter = () => {
+    selectCategory('Todos');
+    setSavedOnly(!savedOnly);
+  };
+  const renderProduct = (product) => <ProductCard key={product.id} product={product}
+    add={() => product.extras_web?.length ? setDetail(product) : add(product)}
+    show={() => setDetail(product)} inCart={inCart(product.id)}
+    saved={savedIds.has(product.id)} toggleSaved={() => toggleSaved(product.id)} />;
   const quantity = cart.reduce((sum, item) => sum + item.cantidad, 0);
   const add = (product) => {
     if (inCart(product.id) >= cartLimit(product)) return;
@@ -205,10 +236,31 @@ function Storefront({ go }) {
     <StoreCategories categories={categories} onCategory={selectCategory} />
     <StoreOffers promotions={promos} combos={combos} addCombo={addCombo} loading={loading}
       startCombo={(title, entries) => { setCombo({ title, products: entries, selected: [] }); setDetail(entries[0]); }} />
-    <StoreHighlights products={products}
-      renderProduct={(product) => <ProductCard key={product.id} product={product} add={() => product.extras_web?.length ? setDetail(product) : add(product)} show={() => setDetail(product)} inCart={inCart(product.id)} />} />
+    <StoreHighlights products={products} renderProduct={renderProduct} />
     {notice && <Toast text={notice} close={() => setNotice('')} />}
-    <section id="menu" className="content-section menu-section"><SectionTitle eyebrow="DE NUESTRA BARRA A TU MESA" title="Elige tu favorito" /><div className="menu-tools"><label className="search-box"><Search /><input value={query} onChange={(event) => setQuery(event.target.value)} aria-label="Buscar en la carta" placeholder="Buscar café, postre…" /></label><div className="chips">{categories.map((name) => <button className={category === name ? 'active' : ''} aria-pressed={category === name} onClick={() => setCategory(name)} key={name}>{name}</button>)}</div></div>{loading ? <SkeletonGrid /> : filtered.length ? <div className="product-grid">{filtered.map((product) => <ProductCard product={product} add={() => product.extras_web?.length ? setDetail(product) : add(product)} show={() => setDetail(product)} inCart={inCart(product.id)} key={product.id} />)}</div> : <Empty icon={Coffee} text="No encontramos productos con ese filtro." />}</section>
+    <section id="menu" className="content-section menu-section">
+      <SectionTitle eyebrow="DE NUESTRA BARRA A TU MESA" title="Elige tu favorito" />
+      <div className="menu-tools atipax-menu-tools">
+        <div className="atipax-menu-search">
+          <label className="search-box"><Search aria-hidden="true" />
+            <input value={query} onChange={(event) => setQuery(event.target.value)} aria-label="Buscar en la carta" placeholder="Buscar café, postre…" />
+          </label>
+          <button type="button" className="atipax-saved-filter" aria-pressed={savedOnly} onClick={toggleSavedFilter}>
+            <Heart aria-hidden="true" /> Mis favoritos {savedCount > 0 && <span>{savedCount}</span>}
+          </button>
+        </div>
+        <div className="chips" role="group" aria-label="Filtrar por categoría">{categories.map((name) =>
+          <button type="button" className={category === name ? 'active' : ''} aria-pressed={category === name}
+            onClick={() => setCategory(name)} key={name}>{name}</button>)}</div>
+      </div>
+      {loading ? <SkeletonGrid /> : <>
+        <p className="atipax-menu-count" role="status">{filtered.length} {filtered.length === 1 ? 'producto' : 'productos'}</p>
+        {filtered.length ? <div className="product-grid">{filtered.map(renderProduct)}</div>
+          : savedOnly && !savedCount
+            ? <Empty icon={Heart} text="Toca el corazón de un producto para guardarlo aquí." />
+            : <Empty icon={Coffee} text="No encontramos productos con ese filtro." />}
+      </>}
+    </section>
     <StoreFilms />
     <section id="nosotros" className="story-section"><img src={sitePath('/assets/ambiente.jpg')} alt="Ambiente interior de Atipax Cafetería" /><div><span className="eyebrow">NUESTRA CASA</span><h2>Los mejores momentos no tienen prisa.</h2><p>En Atipax creemos que un buen café cambia el ritmo del día. Ven por tu favorito, quédate por el momento.</p><div className="facts"><span>{STORE.hours}</span><span>{STORE.address}</span></div></div></section>
     <section id="ubicacion" className="content-section location"><div><SectionTitle eyebrow="TE ESPERAMOS" title="Encuéntranos" /><p>{STORE.address}{STORE.hours && ` · ${STORE.hours}`}</p>{STORE.phone && <a className="secondary-button" href={`https://wa.me/${STORE.phone}`} target="_blank" rel="noreferrer">Escribir por WhatsApp</a>}</div><div className="map-card"><MapPin /><b>{STORE.name}</b><span>{STORE.address}</span></div></section>
@@ -237,7 +289,7 @@ function Storefront({ go }) {
   </div>;
 }
 
-function ProductCard({ product, add, show, inCart }) {
+function ProductCard({ product, add, show, inCart, saved, toggleSaved }) {
   const [brokenImage, setBrokenImage] = useState(null);
   const soldOut = cartLimit(product) === 0;
   const atLimit = inCart >= cartLimit(product);
@@ -247,6 +299,10 @@ function ProductCard({ product, add, show, inCart }) {
         <img src={product.imagen_url} alt={product.nombre} loading="lazy" decoding="async"
           onError={() => setBrokenImage(product.imagen_url)} />}
       <span>{product.categoria}</span>
+    </button>
+    <button className="atipax-save-product" type="button" onClick={toggleSaved} aria-pressed={saved}
+      aria-label={`Favorito: ${product.nombre}`} title={saved ? 'Quitar de favoritos' : 'Guardar en favoritos'}>
+      <Heart aria-hidden="true" />
     </button>
     <div className="product-body">
       <h3>{product.nombre}</h3>

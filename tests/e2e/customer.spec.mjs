@@ -244,3 +244,22 @@ test('la ficha de café muestra su perfil y abre el acompañamiento sugerido', a
   await expect(details.getByRole('heading', { name: 'Brownie' })).toBeVisible();
   await expect(page.locator('.atipax-gallery figure')).toHaveCount(3);
 });
+
+test('la carta móvil guarda favoritos al recargar y busca aunque falten tildes', async ({ page }) => {
+  await page.route('**/rest/v1/productos?*', (route) => answer(route, [
+    ...products, { id: 'tiramisu', nombre: 'Tiramisú en vaso', precio: 23, stock: 6, categoria_id: 'postres' },
+  ]));
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  const menu = page.locator('#menu');
+  await menu.getByRole('textbox', { name: 'Buscar en la carta' }).fill('  tiramisu   vaso  ');
+  await expect(menu.getByRole('heading', { name: 'Tiramisú en vaso' })).toBeVisible();
+  await expect(menu.getByRole('heading', { name: 'Brownie' })).toHaveCount(0);
+  await menu.getByRole('button', { name: 'Favorito: Tiramisú en vaso' }).click();
+  await page.reload();
+  await menu.getByRole('button', { name: 'Mis favoritos 1' }).click();
+  await expect(menu.getByRole('button', { name: 'Favorito: Tiramisú en vaso' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(menu.getByRole('heading', { name: 'Brownie' })).toHaveCount(0);
+  await menu.getByRole('button', { name: 'Favorito: Tiramisú en vaso' }).click();
+  await expect(menu.getByText('Toca el corazón de un producto para guardarlo aquí.')).toBeVisible();
+});
