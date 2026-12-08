@@ -329,3 +329,24 @@ test('la carta ordena precios y la galería amplía fotos en móvil', async ({ p
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
 });
+
+test('las tarjetas, la ficha y el carrito animan sus cambios con movimiento habilitado', async ({ page }) => {
+  await page.setViewportSize({ width:390,height:844 });
+  await page.emulateMedia({ reducedMotion:'no-preference' });
+  await page.goto('/');
+  const menu = page.locator('#menu');
+  const card = menu.locator('.product-card').filter({has:page.getByRole('heading',{name:'Brownie',exact:true})});
+  await card.scrollIntoViewIfNeeded();
+  await expect(card).toHaveCSS('animation-name','atipax-intro');
+  await card.getByRole('button',{name:'Ver informacion de Brownie'}).click();
+  await expect(page.getByRole('dialog')).toHaveCSS('animation-name','atipax-modal-enter');
+  await page.keyboard.press('Escape');
+  await card.getByRole('button',{name:'Agregar',exact:true}).click();
+  await page.getByRole('button',{name:/Abrir pedido con 1/}).click();
+  const drawer = page.getByRole('dialog');
+  await expect(drawer.locator('.order-cart__surface')).toHaveCSS('animation-name','atipax-drawer-in');
+  await drawer.getByRole('button',{name:'Continuar pedido'}).click();
+  await expect(drawer.locator('.order-cart__form')).toHaveCSS('animation-name','atipax-intro');
+  await page.emulateMedia({ reducedMotion:'reduce' });
+  await expect(drawer.locator('.order-cart__form')).toHaveCSS('animation-name','none');
+});

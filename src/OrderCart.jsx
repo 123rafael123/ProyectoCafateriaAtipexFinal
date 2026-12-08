@@ -232,7 +232,7 @@ function CartItem({ item, change, atLimit, onEdit }) {
         <button type="button" aria-label={`Quitar uno de ${withoutAccents(item.nombre)}`} onClick={() => change(item, -1)}>
           <Minus aria-hidden="true" />
         </button>
-        <span>{item.cantidad}</span>
+        <span className="order-cart__quantity-changed" key={item.cantidad}>{item.cantidad}</span>
         <button type="button" aria-label={`Agregar uno de ${withoutAccents(item.nombre)}`} disabled={atLimit} onClick={() => change(item, 1)}>
           <Plus aria-hidden="true" />
         </button>

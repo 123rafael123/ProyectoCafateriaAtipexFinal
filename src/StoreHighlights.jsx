@@ -207,7 +207,7 @@ export function StoreFilms() {
       }}>
       <div className="atipax-lightbox-body">
         <button type="button" className="atipax-lightbox-close" aria-label="Cerrar foto" onClick={() => dialog.current.close()}><X aria-hidden="true" /></button>
-        <img src={sitePath(photoPath)} alt={withoutAccents(photoCaption)} loading="lazy" />
+        <img key={photoPath} src={sitePath(photoPath)} alt={withoutAccents(photoCaption)} loading="lazy" />
         <div className="atipax-lightbox-controls">
           <button type="button" aria-label="Foto anterior" onClick={() => movePhoto(-1)}><ArrowLeft aria-hidden="true" /></button>
           <h3 id="atipax-photo-title" aria-live="polite">{withoutAccents(photoCaption)}</h3>

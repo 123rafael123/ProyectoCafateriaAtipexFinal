@@ -172,19 +172,7 @@ function Storefront({ go }) {
     } catch (error) { setNotice(`No pudimos cargar el menu: ${error.message}`); } finally { setLoading(false); }
   };
   useEffect(() => { load(); }, []);
-  useEffect(() => {
-    if (loading || !window.IntersectionObserver || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const observer = new IntersectionObserver((entries) => {
-      for (const { target, isIntersecting } of entries) {
-        if (!isIntersecting) continue;
-        target.classList.add('atipax-in-view');
-        observer.unobserve(target);
-      }
-    }, { threshold: 0.12 });
-    storeMain.current.querySelectorAll('.atipax-shortcuts a, .atipax-combo, .atipax-promo, .atipax-gallery-grid figure')
-      .forEach((tile) => observer.observe(tile));
-    return () => observer.disconnect();
-  }, [loading]);
+
 
   const categories = ['Todos', ...new Set(products.map((item) => item.categoria))];
   const selectCategory = (name) => { setCategory(name); setQuery(''); setSavedOnly(false); };
@@ -204,6 +192,27 @@ function Storefront({ go }) {
       ? left.nombre.localeCompare(right.nombre, 'es')
       : (Number(left.precio) - Number(right.precio)) * (sortOrder === 'high' ? -1 : 1));
   }
+  useEffect(() => {
+    if (loading || !window.IntersectionObserver || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const observer = new IntersectionObserver((entries) => {
+      for (const { target, isIntersecting } of entries) {
+        if (!isIntersecting) continue;
+        target.classList.add('atipax-in-view');
+        observer.unobserve(target);
+      }
+    }, { threshold: 0.12 });
+    const targets = [
+      '.atipax-section-heading', '.atipax-shortcuts a', '.atipax-combo', '.atipax-promo',
+      '.product-card', '.atipax-pickup-copy li', '.atipax-film', '.atipax-gallery-grid figure',
+      '#nosotros > div', '#ubicacion > div', '.review-grid > *',
+    ];
+    storeMain.current.querySelectorAll(targets.join(','))
+      .forEach((target) => {
+        if (!target.classList.contains('atipax-in-view')) observer.observe(target);
+      });
+    return () => observer.disconnect();
+  }, [loading, category, query, savedOnly, sortOrder, savedCount]);
+
   const toggleSavedFilter = () => {
     selectCategory('Todos');
     setSavedOnly(!savedOnly);
