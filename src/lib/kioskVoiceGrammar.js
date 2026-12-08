@@ -18,13 +18,33 @@ function variants(name) {
 
 const followUpPrefixes = ['', 'con ', 'ponle ', 'sí con ', 'sí ponle ', 'agrégale '];
 
+export function shotVoiceOptions(product) {
+  const shots = (product.extras_web || []).filter(({ grupo, unidades }) => grupo === 'Shots extra' && unidades > 0);
+  const generic = new Set(shots.map(({ variante }) => variante)).size === 1;
+  return shots.map((option) => {
+    const { unidades, variante } = option;
+    const amount = quantities[unidades === 1 ? 0 : unidades];
+    if (!amount || !variante) return { option, labels: [] };
+    const name = unidades === 1 ? variante : variante.replace(/^shot\b/i, 'shots');
+    const labels = [amount + ' ' + phrase(name)];
+    if (unidades === 1) labels.push(phrase(name));
+    if (generic) {
+      labels.push(amount + (unidades === 1 ? ' shot extra' : ' shots extra'));
+      labels.push((unidades === 1 ? 'una' : amount) + ' dosis extra');
+    }
+    return { option, labels };
+  });
+}
+
 function extrasFor(product) {
-  return [...new Set((product.extras_web || []).filter(({ unidades }) => unidades == null || unidades <= 1)
+  const additions = (product.extras_web || [])
+    .filter(({ grupo, unidades }) => (grupo !== 'Shots extra' || unidades === 0) && (unidades == null || unidades <= 1))
     .flatMap(({ grupo, variante, nombre, unidades }) => {
       const label = phrase(variante || nombre);
       if (grupo !== 'Leche' || unidades === 0 || label.startsWith('leche ')) return [label];
       return label === 'avena' ? [label, 'leche de avena'] : [label, 'leche ' + label];
-    }).filter(Boolean))];
+    });
+  return [...new Set([...additions, ...shotVoiceOptions(product).flatMap(({ labels }) => labels)].filter(Boolean))];
 }
 
 export function kioskSpeechGrammar(products, recentProduct) {

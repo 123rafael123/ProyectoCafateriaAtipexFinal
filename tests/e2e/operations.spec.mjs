@@ -42,3 +42,63 @@ test('cocina muestra pedidos y permite avanzar a preparación', async ({ page })
   await queue.getByRole('button',{name:'Empezar preparación'}).click();
   expect((await update).postDataJSON()).toEqual({estado:'preparando'});
 });
+
+test('kiosco envia a caja y cocina solo puede preparar despues de cobrar', async ({ page, context }) => {
+  const ticket = { ...order, codigo: 'QA-KIOSCO', id: 'kiosk-order', origen: 'kiosco', tipo_entrega: 'recoger' };
+  let placed = false;
+  let charged = 0;
+  const checkout = async (route) => {
+    const resource = new URL(route.request().url()).pathname.split('/').at(-1);
+    if (resource === 'productos') return route.fulfill({ json: [{ id: 'p1', nombre: 'Brownie', precio: 15, stock: 10 }] });
+    if (resource === 'crear_pedido_kiosco') {
+      placed = true;
+      return route.fulfill({ json: { code: ticket.codigo, total: ticket.total } });
+    }
+    if (resource === 'consultar_cobro_kiosco') return route.fulfill({ json: { pagado: Boolean(charged) } });
+    if (resource === 'perfiles_web') return route.fulfill({ json: profile });
+    if (resource === 'web_pedidos_pendientes_cobro') return route.fulfill({ json: placed && !charged ? [ticket] : [] });
+    if (resource === 'web_cobrar_pedido') {
+      expect(route.request().postDataJSON()).toEqual({ p_pedido: ticket.id, p_metodo: 'efectivo' });
+      charged++;
+      ticket.pagado_en = new Date().toISOString();
+      return route.fulfill({ json: 'qa-sale' });
+    }
+    if (resource === 'pedidos') {
+      if (route.request().method() === 'PATCH') ticket.estado = route.request().postDataJSON().estado;
+      return route.fulfill({ json: placed ? [ticket] : [] });
+    }
+    return route.fulfill({ json: [] });
+  };
+  await page.route('**/rest/v1/**', checkout);
+  const teamSession = { access_token: 'mock-access', refresh_token: 'mock-refresh', token_type: 'bearer', expires_at: Math.floor(Date.now()/1000)+3600, user };
+  const openTeamScreen = async (path) => {
+    const screen = await context.newPage();
+    await screen.addInitScript((session) => localStorage.setItem('sb-127-auth-token', JSON.stringify(session)), teamSession);
+    await screen.route('**/auth/v1/user', (route) => route.fulfill({ json: user }));
+    await screen.route('**/rest/v1/**', checkout);
+    await screen.goto(path);
+    return screen;
+  };
+
+  await page.goto('/kiosco');
+  await page.getByRole('button', { name: 'Toca para comenzar' }).click();
+  await page.getByRole('button', { name: 'Para llevar', exact: true }).click();
+  await page.getByRole('button', { name: /Brownie/ }).click();
+  await page.getByRole('button', { name: /Ver pedido/ }).click();
+  await page.getByRole('button', { name: 'Confirmar pedido' }).click();
+  await expect(page.getByText('Pendiente de pago', { exact: true })).toBeVisible();
+
+  const kitchen = await openTeamScreen('/admin/cocina');
+  await expect(kitchen.getByText(/pedido de kiosco espera cobro/)).toBeVisible();
+  await expect(kitchen.getByRole('button', { name: 'Empezar preparación' })).toHaveCount(0);
+  const cashier = await openTeamScreen('/vendedor/pedidos/pendientes');
+  await cashier.getByLabel('Método de pago').selectOption('efectivo');
+  await cashier.getByRole('button', { name: 'Confirmar cobro' }).click();
+  await expect(page.getByText('Pago registrado', { exact: true })).toBeVisible({ timeout: 10000 });
+  expect(charged).toBe(1);
+
+  await kitchen.getByRole('button', { name: 'Actualizar cocina' }).click();
+  const queue = kitchen.getByRole('region', { name: 'Por preparar' });
+  await queue.getByRole('button', { name: 'Empezar preparación' }).click();
+  await expect(kitchen.getByRole('region', { name: 'En preparación' })).toContainText('#QA-KIOSCO');
+});

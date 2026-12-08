@@ -155,7 +155,8 @@ test('la voz revisa el carrito y solo lo envía tras confirmar el resumen', asyn
     await page.evaluate((word) => window.say(word), phrase);
   };
   await menu(page);
-  await button(page,'Pedir por voz').click();
+  await button(page,'Pedir por voz').focus();
+  await page.keyboard.press('Enter');
   await say('Un brownie');
   await say('Sí enviar');
   expect(writes).toBe(0);
@@ -458,4 +459,47 @@ test('el kiosco mantiene fijo el pago en pantalla pequena y despliega el cupon a
   await expect(confirm).toBeInViewport({ ratio: 1 });
   await confirm.click();
   await expect(page.getByText('QA-123')).toBeVisible();
+});
+
+test('al desconectar el kiosco conserva el pedido y reusa el identificador si se pierde la respuesta', async ({ page, context }) => {
+  const attempts = [];
+  await page.route('**/rpc/crear_pedido_kiosco', (route) => {
+    attempts.push(route.request().postDataJSON());
+    return attempts.length === 1 ? route.abort('internetdisconnected') : answer(route, { code: 'QA-REINTENTO', total: 12 });
+  });
+  await cart(page);
+  const confirm = button(page, 'Confirmar pedido');
+  await context.setOffline(true);
+  await expect(page.getByRole('status').filter({ hasText: 'Sin internet' })).toBeVisible();
+  await expect(confirm).toBeDisabled();
+  await expect(page.locator('.kiosk-review-total')).toContainText('Bs 12.00');
+  expect(attempts).toHaveLength(0);
+
+  await context.setOffline(false);
+  await confirm.click();
+  await expect(page.getByRole('alert')).toContainText('Tu carrito sigue aqui');
+  await expect(page.locator('.kiosk-review-total')).toContainText('Bs 12.00');
+  await confirm.dblclick();
+  await expect(page.getByText('QA-REINTENTO', { exact: true })).toBeVisible();
+  expect(attempts).toHaveLength(2);
+  expect(attempts[1]).toEqual(attempts[0]);
+});
+
+test('el kiosco libera la pantalla para el siguiente cliente cuando abandonan el carrito', async ({ page }) => {
+  await page.clock.install();
+  await cart(page);
+  await page.clock.fastForward(90_000);
+  await expect(button(page, 'Continuar pedido')).toBeVisible();
+  await page.clock.fastForward(15_000);
+  await button(page, 'Toca para comenzar').click();
+  await button(page, 'Para llevar').click();
+  await expect(button(page, /Ver pedido/)).toBeDisabled();
+});
+
+test('el aviso de pago y el boton quedan juntos en horizontal', async ({ page }) => {
+  await page.setViewportSize({ width: 1040, height: 640 });
+  await cart(page, 'Comer aquí');
+  await button(page, /Mesa 3 .*Libre/).click();
+  await expect(page.getByText('Pago en caja', { exact: true })).toBeInViewport();
+  await expect(button(page, 'Confirmar pedido')).toBeInViewport({ ratio: 1 });
 });

@@ -143,3 +143,21 @@ test('distingue confirmación, cancelación, lectura y número de mesa por voz',
   assert.equal(kioskVoiceTable('Mesa tres'), 3);
   assert.equal(kioskVoiceTable('Mesa cero'), null);
 });
+
+test('distingue dos shots extra del grano base y puede cambiar el cafe', () => {
+  const blend = { nombre: 'Blend de la casa', variante: 'Blend de la casa', grupo: 'Cafe', unidades: 1 };
+  const shot = { id: 'shot_1', variante: 'Shot del blend de la casa', grupo: 'Shots extra', unidades: 1 };
+  const twoShots = { ...shot, id: 'shot_2', unidades: 2 };
+  const coffee = { nombre: 'Capuchino', extras_web: [blend, shot, twoShots] };
+  const espresso = { nombre: 'Espresso' };
+  const catalog = [coffee, espresso];
+  const grammar = JSON.parse(kioskSpeechGrammar(catalog, coffee));
+  for (const phrase of ['un capuchino con dos shots extra', 'un capuchino con dos shots del blend de la casa']) {
+    assert.ok(grammar.includes(phrase));
+    assert.deepEqual(interpretVoiceOrder(phrase, catalog), { product: coffee, quantity: 1, extras: [twoShots] });
+  }
+  assert.deepEqual(interpretVoiceOrder('con dos dosis extra', catalog, coffee),
+    { product: coffee, updating: true, extras: [twoShots] });
+  assert.deepEqual(interpretVoiceOrder('cámbialo por un espresso', catalog, coffee),
+    { product: espresso, quantity: 1, extras: [], replacing: true });
+});

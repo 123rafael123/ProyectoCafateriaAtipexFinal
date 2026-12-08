@@ -1,4 +1,4 @@
-import { menuVoiceAliases } from './kioskVoiceGrammar.js';
+import { menuVoiceAliases, shotVoiceOptions } from './kioskVoiceGrammar.js';
 import { normalize, normalizeSpokenTerms } from './kioskPronunciation.js';
 
 const contains = (phrase, term) => term && (' ' + phrase + ' ').includes(' ' + term + ' ');
@@ -18,16 +18,24 @@ function nameForms(name) {
 
 function findExtras(phrase, product) {
   const options = product.extras_web || [];
-  const extras = options.filter((option) => {
+  const matchingShots = shotVoiceOptions(product).flatMap(({ option, labels }) =>
+    labels.map(normalizeSpokenTerms).filter((label) => contains(phrase, label) && !contains(phrase, 'sin ' + label))
+      .map((label) => ({ option, label })));
+  const shots = matchingShots.filter(({ label }) =>
+    !matchingShots.some((other) => other.label !== label && contains(other.label, label)));
+  const extras = [...new Set(shots.map(({ option }) => option))];
+  const remaining = shots.reduce((text, { label }) =>
+    (' ' + text + ' ').replace(' ' + label + ' ', ' ').trim(), phrase);
+  extras.push(...options.filter((option) => {
     const name = normalizeSpokenTerms(option.nombre);
     const variant = normalizeSpokenTerms(option.variante || option.nombre);
     const without = variant.startsWith('sin ') ? variant : 'sin ' + variant;
     if (option.unidades === 0) {
       return contains(phrase, without) || (name.startsWith('sin ') && contains(phrase, name));
     }
-    return (option.unidades == null || option.unidades === 1) && contains(phrase, variant)
-      && (variant.startsWith('sin ') || !contains(phrase, without));
-  });
+    return option.grupo !== 'Shots extra' && (option.unidades == null || option.unidades === 1)
+      && contains(remaining, variant) && (variant.startsWith('sin ') || !contains(remaining, without));
+  }));
   if (/\bsin\b/.test(phrase) && !extras.some(({ unidades, nombre }) => unidades === 0 || /^sin /i.test(nombre))) {
     return { message: 'Escuché una opción que quieres quitar. Puedes ajustarla en el carrito.' };
   }
