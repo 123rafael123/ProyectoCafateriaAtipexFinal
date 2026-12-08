@@ -286,7 +286,7 @@ test('el pedido web muestra un QR y un enlace privado para seguirlo', async ({ p
   await button(page, /Abrir pedido con 1/).click();
   await button(page, 'Continuar pedido').click();
   await page.getByLabel('Nombre', {exact:true}).fill('Cliente de prueba');
-  await page.getByLabel('Teléfono', {exact:true}).fill('00000000');
+  await page.getByLabel('Telefono', {exact:true}).fill('00000000');
   await button(page, 'Confirmar pedido').click();
   await expect(page.getByRole('alert')).toHaveText('Error de conexion de prueba');
   await button(page, 'Confirmar pedido').click();
