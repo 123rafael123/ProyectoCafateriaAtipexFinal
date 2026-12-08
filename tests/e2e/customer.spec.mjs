@@ -204,7 +204,9 @@ test('la tienda móvil desliza favoritos, cambia de video y muestra sugerencias 
   await expect(videos.locator('video')).toHaveAttribute('src', /kiosco-productos\.mp4/);
   const item = page.locator('#menu .product-card').filter({has:page.getByRole('heading',{name:'Brownie',exact:true})});
   await item.getByRole('button',{name:'Agregar',exact:true}).click();
-  await page.getByRole('button',{name:'Abrir pedido con 1 productos'}).click();
+  const dock = page.getByRole('button', { name: /Ver mi pedido.*1 producto.*Bs 12/ });
+  await expect(dock).toHaveCSS('position', 'fixed');
+  await dock.click();
   const cart = page.getByRole('dialog',{name:'Mi pedido'});
   await cart.getByRole('region',{name:'Para acompañar'}).getByRole('button',{name:/Espresso/}).click();
   await expect(cart.locator('.order-cart__total')).toContainText('Bs 22.00');
@@ -416,4 +418,44 @@ test('anima el cambio de pagina y omite la transicion con movimiento reducido', 
   await button(page, 'Equipo').click();
   await expect(page).toHaveURL(/login$/);
   await expect(transition).toHaveCount(0);
+});
+
+test('reintenta la carta sin perder el pedido tras un error de conexion', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  const brownie = page.locator('#menu .product-card').filter({ has: page.getByRole('heading', { name: 'Brownie' }) });
+  await brownie.getByRole('button', { name: 'Agregar', exact: true }).click();
+  await expect(page.getByRole('button', { name: /Ver mi pedido.*1 producto/ })).toBeVisible();
+  let offline = true;
+  await page.route('**/rest/v1/productos?**', (route) => offline
+    ? route.fulfill({ status: 503, json: { message: 'Servicio temporalmente no disponible' } })
+    : answer(route, products));
+  await page.reload();
+  await expect(page.getByRole('alert')).toContainText('Tu pedido sigue guardado', { timeout: 15000 });
+  const dock = page.getByRole('button', { name: /Ver mi pedido.*1 producto.*Bs 12/ });
+  await expect(dock).toBeVisible();
+  offline = false;
+  await page.getByRole('button', { name: 'Reintentar' }).click();
+  await expect(brownie).toBeVisible();
+  await dock.click();
+  await expect(page.getByRole('dialog', { name: 'Mi pedido' }).locator('.order-cart__total')).toContainText('Bs 12.00');
+});
+
+test('el kiosco mantiene fijo el pago en pantalla pequena y despliega el cupon al pedirlo', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 710 });
+  await cart(page, 'Comer aquí');
+  const dock = page.locator('.kiosk-pay-dock');
+  const confirm = button(page, 'Confirmar pedido');
+  await expect(dock).toHaveCSS('position', 'fixed');
+  await expect(confirm).toBeInViewport({ ratio: 1 });
+  await expect(confirm).toBeDisabled();
+  await button(page, /Mesa 3 .*Libre/).click();
+  await expect(confirm).toBeEnabled();
+  await expect(page.getByText('Efectivo', { exact: true })).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'Cupon' })).toBeHidden();
+  await page.getByText('Tengo un cupon', { exact: true }).click();
+  await expect(page.getByRole('textbox', { name: 'Cupon' })).toBeVisible();
+  await expect(confirm).toBeInViewport({ ratio: 1 });
+  await confirm.click();
+  await expect(page.getByText('QA-123')).toBeVisible();
 });

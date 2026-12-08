@@ -4,7 +4,7 @@ import { KioskVoice } from './KioskVoice';
 import { KioskAttract } from './KioskAttract';
 import { KioskWelcome } from './KioskWelcome';
 import { catalogPhoto } from './lib/catalogPhotos';
-import { Armchair, Banknote, Pencil, ChevronLeft } from 'lucide-react';
+import { Armchair, Banknote, Pencil, ChevronLeft, ChevronDown, TicketPercent } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Check, Coffee, IceCreamCone, Sandwich, CakeSlice, CupSoda, ShoppingBag, Plus, ArrowRight, Utensils } from 'lucide-react';
 import { ProductDetails } from './ProductDetails';
@@ -431,26 +431,33 @@ export function Kiosk() {
             {table && tableStatus?.rows && !tableAvailable && !request.current &&
               <p role="status">Tu mesa ya no está disponible. Elige otra mesa.</p>}
           </>}
-          <fieldset className="kiosk-payment-options" disabled={sending}>
-            <legend>Pago en caja</legend>
-            <div className="kiosk-payment-option">
-              <span className="kiosk-choice-icon"><Banknote aria-hidden="true" /></span>
-              <span><b>Efectivo</b><small>Paga al presentar tu código</small></span>
+          <section className="kiosk-pay-method" aria-labelledby="kiosk-pay-title">
+            <span className="kiosk-pay-icon"><Banknote aria-hidden="true" /></span>
+            <div><h2 id="kiosk-pay-title">Pago en caja</h2>
+              <p><b>Efectivo</b> · Presenta el codigo de tu pedido.</p></div>
+          </section>
+          <details className="kiosk-pay-coupon">
+            <summary><TicketPercent aria-hidden="true" /> {coupon ? 'Cupon aplicado' : 'Tengo un cupon'} <ChevronDown aria-hidden="true" /></summary>
+            <div className="kiosk-coupon">
+              <label>Cupon <input value={couponCode} maxLength={32} disabled={sending || checkingCoupon}
+                onChange={(event) => { setCouponCode(event.target.value); setCouponError(''); }} /></label>
+              <button type="button" disabled={sending || checkingCoupon || !couponCode.trim()} onClick={() => applyCoupon(couponCode)}>Aplicar</button>
+              {coupon && <p>{coupon.code} <button type="button" disabled={sending || checkingCoupon}
+                onClick={() => { request.current = null; setCoupon(null); setCouponCode(''); setCouponError(''); }}>Quitar cupon</button></p>}
+              {couponError && <p role="alert">{couponError}</p>}
             </div>
-          </fieldset>
-          <div className="kiosk-coupon">
-            <label>Cupón <input value={couponCode} maxLength={32} disabled={sending || checkingCoupon}
-              onChange={(event) => { setCouponCode(event.target.value); setCouponError(''); }} /></label>
-            <button type="button" disabled={sending || checkingCoupon || !couponCode.trim()} onClick={() => applyCoupon(couponCode)}>Aplicar</button>
-            {coupon && <p>{coupon.code} · Ahorro {money(subtotal - total)} <button type="button" disabled={sending || checkingCoupon}
-              onClick={() => { request.current = null; setCoupon(null); setCouponCode(''); setCouponError(''); }}>Quitar cupón</button></p>}
-            {couponError && <p role="alert">{couponError}</p>}
+          </details>
+          <div className="kiosk-pay-dock">
+            {error && <p className="alert" role="alert">{error}</p>}
+            <div className="kiosk-review-total">
+              <div><span>Total a pagar</span>{coupon && <small>Ahorro {money(subtotal - total)}</small>}</div>
+              <strong>{money(total)}</strong>
+            </div>
+            <button className="kiosk-primary kiosk-pay-submit" type="submit"
+              disabled={sending || checkingCoupon || !count || (choosingTable && (!table || (!tableAvailable && !request.current)))}>
+              {sending ? 'Enviando…' : 'Confirmar pedido'} <ArrowRight aria-hidden="true" />
+            </button>
           </div>
-          <div className="kiosk-review-total"><span>Total a pagar</span><strong>{money(total)}</strong></div>
-          {error && <p className="alert" role="alert">{error}</p>}
-          <button className="kiosk-primary" disabled={sending || checkingCoupon || !count || (choosingTable && (!table || (!tableAvailable && !request.current)))}>
-            {sending ? 'Enviando…' : 'Confirmar pedido'}
-          </button>
         </form>
       </div>
     </section>}

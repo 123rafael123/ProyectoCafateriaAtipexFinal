@@ -156,12 +156,6 @@
 .kiosk-review .kiosk-table-card label { display:flex; flex-wrap:wrap; align-items:center; max-width:none; font-weight:750; }
 .kiosk-table-card small { color:#3b617b; font-weight:500; }
 .kiosk-review .kiosk-table-card input { width:100%; min-height:46px; margin-top:.35rem; padding:.55rem .65rem; border:1px solid #a4c7dd; border-radius:.6rem; background:white; color:#173e5c; }
-.kiosk-payment-options { min-width:0; display:grid; gap:.55rem; border:0; padding:0; margin:0; }
-.kiosk-payment-options legend { padding:0 0 .55rem; font-weight:800; }
-.kiosk-review .kiosk-payment-option { display:grid; grid-template-columns:auto 1fr; gap:.65rem; align-items:center; min-height:65px; padding:.65rem; border:1px solid #cddfea; border-radius:.75rem; background:#e1f0fb; }
-.kiosk-choice-icon { display:grid; place-items:center; width:40px; height:40px; border-radius:.65rem; background:#dceefb; color:#225c83; }
-.kiosk-choice-icon svg { width:22px; height:22px; }
-.kiosk-payment-option small { display:block; color:#395f7a; font-size:.78rem; }
 .kiosk-review-total { display:flex; align-items:center; justify-content:space-between; gap:.5rem; border-top:1px solid #d6e7f2; padding-top:.8rem; }
 .kiosk-review-total strong { font-size:1.35rem; }
 .kiosk-review .kiosk-primary { min-height:54px; }
@@ -218,10 +212,7 @@
   box-shadow: none;
 }
 .kiosk-review .kiosk-table-card,
-.kiosk-review .kiosk-table-card input,
-.kiosk-review label.kiosk-payment-option,
-.kiosk-review .kiosk-choice-icon { border-radius: 0; }
-.kiosk-payment-options legend { font: 600 1.4rem/1.2 'Playfair Display', Georgia, serif; }
+.kiosk-review .kiosk-table-card input { border-radius: 0; }
 .kiosk-review-total { border-top: 1px dashed #6c95b0; }
 .kiosk-review .kiosk-primary, .kiosk-receipt .kiosk-primary { border-radius: 0; }
 .kiosk-receipt {
@@ -267,3 +258,83 @@
 .kiosk-coupon label { flex: 1 1 10rem; }
 .kiosk-coupon input { width: 100%; border: 1px solid #9bbfdb; border-radius: .6rem; padding: .55rem; }
 .kiosk-coupon p { flex-basis: 100%; }
+
+.kiosk-pay-method {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: .9rem;
+  padding: 1rem;
+  border: 1px solid #c3deef;
+  border-radius: .95rem;
+  background: #eef7fd;
+  color: #163d59;
+}
+.kiosk-pay-icon {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: .85rem;
+  background: #17496a;
+  color: #fff;
+}
+.kiosk-pay-icon svg { width: 26px; height: 26px; }
+.kiosk-pay-method h2 { margin: 0 0 .25rem; font-size: 1.13rem; }
+.kiosk-pay-method p { margin: 0; font-size: .9rem; }
+.kiosk-pay-coupon { border: 1px solid #d6e6ef; border-radius: .8rem; }
+.kiosk-pay-coupon summary {
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  min-height: 50px;
+  padding: .65rem .85rem;
+  list-style: none;
+  cursor: pointer;
+  color: #17496a;
+  font-weight: 750;
+}
+.kiosk-pay-coupon summary::-webkit-details-marker { display: none; }
+.kiosk-pay-coupon summary svg:last-child { margin-left: auto; }
+.kiosk-pay-coupon[open] summary svg:last-child { transform: rotate(180deg); }
+.kiosk-pay-coupon .kiosk-coupon { padding: 0 .85rem .85rem; }
+.kiosk-pay-dock { display: grid; gap: .7rem; }
+@media (min-width: 761px) {
+  .kiosk-pay-dock { position: sticky; bottom: 0; z-index: 1; padding-bottom: .65rem; background: #fff; }
+}
+.kiosk-pay-dock .alert { margin: 0; }
+.kiosk-pay-dock .kiosk-review-total { border-top: 1px solid #d6e6ef; color: #17496a; }
+.kiosk-pay-dock .kiosk-review-total small { display: block; color: #216a51; }
+.kiosk-pay-dock .kiosk-review-total strong { font-size: clamp(1.45rem, 3vw, 2rem); white-space: nowrap; }
+.kiosk-review .kiosk-pay-submit {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .65rem;
+  min-height: 62px;
+  padding: .75rem 1rem;
+  border-radius: .85rem;
+  background: #10456a;
+  color: #fff;
+  font-size: 1.05rem;
+  transition: background-color .15s ease;
+}
+.kiosk-review .kiosk-pay-submit:not(:disabled):hover { background: #0a3554; }
+.kiosk-review .kiosk-pay-submit svg { width: 21px; height: 21px; }
+.kiosk-review :is(summary, .kiosk-pay-submit):focus-visible { outline: 3px solid #1287bd; outline-offset: 3px; }
+@media (max-width: 760px) {
+  .kiosk-review { padding-bottom: calc(12rem + env(safe-area-inset-bottom)); }
+  .kiosk-pay-dock {
+    position: fixed;
+    z-index: 15;
+    inset: auto 0 0;
+    padding: .75rem max(1rem, env(safe-area-inset-right)) calc(.75rem + env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
+    background: #fff;
+    box-shadow: 0 -8px 28px #0b355c20;
+  }
+  .kiosk-pay-dock .kiosk-review-total { border: 0; padding-top: 0; }
+  .kiosk-pay-dock .alert { max-height: 6rem; overflow: auto; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .kiosk-pay-coupon summary svg:last-child { transition: transform .15s ease; }
+}

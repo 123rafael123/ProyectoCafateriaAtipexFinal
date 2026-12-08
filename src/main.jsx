@@ -1,30 +1,34 @@
 import { withoutAccents } from './lib/displayText.js';
 import { assetPath, currentRoute, publicDemo, sitePath } from './lib/sitePaths.js';
-import { SaleReceipt } from './SaleReceipt';
-import { SalesReport } from './SalesReport';
-import { DeliveryDispatch, StaffMobile } from './StaffMobile';
 import { catalogPhoto } from './lib/catalogPhotos';
 import { storeCombos, StoreCategories, StoreFilms, StoreHero, StoreHighlights, StoreOffers, StorePickupGuide } from './StoreHighlights';
-import { Pickup } from './Pickup';
-import { AdminCashSummary, OrderPayment } from './AdminCash';
-import { Kiosk } from './Kiosk';
-import { PointOfSale } from './PointOfSale';
 import { ProductDetails } from './ProductDetails';
 import { loadAvailability } from './lib/sales';
-import { CashShifts, Ingredients } from './Operaciones';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BarChart3, Bell, ChefHat, Check, ChevronRight, Coffee, Heart, History, LogIn, LogOut, MapPin, MessageCircle, Monitor, Package, Plus, RefreshCw, Search, ShieldCheck, ShoppingBag, Star, Trash2, Users, X } from 'lucide-react';
 import { OrderCart } from './OrderCart.jsx';
-import { KitchenQueue } from './KitchenQueue';
 import { useOrderAlerts } from './lib/orderAlerts';
-import { TablePlan } from './TablePlan.jsx';
-import { AuditPanel } from './AuditPanel.jsx';
-import { ComboEditor } from './ComboEditor.jsx';
 import { OrderTracking } from './OrderTracking.jsx';
 import { supabase, unwrap } from './lib/supabase.js';
 import { adjustCart, cartLimit, cartTotal, dateTime, money, nextOrderStatus, orderStatus } from './lib/format.js';
 import './styles.css';
+
+const SaleReceipt = lazy(() => import('./SaleReceipt').then(({ SaleReceipt }) => ({ default: SaleReceipt })));
+const SalesReport = lazy(() => import('./SalesReport').then(({ SalesReport }) => ({ default: SalesReport })));
+const DeliveryDispatch = lazy(() => import('./StaffMobile').then(({ DeliveryDispatch }) => ({ default: DeliveryDispatch })));
+const StaffMobile = lazy(() => import('./StaffMobile').then(({ StaffMobile }) => ({ default: StaffMobile })));
+const Pickup = lazy(() => import('./Pickup').then(({ Pickup }) => ({ default: Pickup })));
+const AdminCashSummary = lazy(() => import('./AdminCash').then(({ AdminCashSummary }) => ({ default: AdminCashSummary })));
+const OrderPayment = lazy(() => import('./AdminCash').then(({ OrderPayment }) => ({ default: OrderPayment })));
+const Kiosk = lazy(() => import('./Kiosk').then(({ Kiosk }) => ({ default: Kiosk })));
+const PointOfSale = lazy(() => import('./PointOfSale').then(({ PointOfSale }) => ({ default: PointOfSale })));
+const CashShifts = lazy(() => import('./Operaciones').then(({ CashShifts }) => ({ default: CashShifts })));
+const Ingredients = lazy(() => import('./Operaciones').then(({ Ingredients }) => ({ default: Ingredients })));
+const KitchenQueue = lazy(() => import('./KitchenQueue').then(({ KitchenQueue }) => ({ default: KitchenQueue })));
+const TablePlan = lazy(() => import('./TablePlan.jsx').then(({ TablePlan }) => ({ default: TablePlan })));
+const AuditPanel = lazy(() => import('./AuditPanel.jsx').then(({ AuditPanel }) => ({ default: AuditPanel })));
+const ComboEditor = lazy(() => import('./ComboEditor.jsx').then(({ ComboEditor }) => ({ default: ComboEditor })));
 
 const staffRoles = {
   admin: { label: 'Administrador', path: '/admin/resumen' },
@@ -63,7 +67,7 @@ function App() {
     scrollTo({ top: 0, behavior: 'instant' });
   };
   return <>
-    <RoutedPage path={path} go={go} />
+    <Suspense fallback={<LoadingScreen />}><RoutedPage path={path} go={go} /></Suspense>
     {transitionPath === path && <div key={path} className="atipax-route-transition" aria-hidden="true"
       onAnimationEnd={(event) => { if (event.target === event.currentTarget) setTransitionPath(null); }}><CoffeeCup /></div>}
   </>;
@@ -86,16 +90,16 @@ function RoutedPage({ path, go }) {
       .catch((error) => { if (current) setProfileResult({ userId, error }); });
     return () => { current = false; };
   }, [userId]);
-  if (!ready) return <LoadingScreen />;
   if (path === '/kiosco' || path === '/kiosco/') return <Kiosk />;
   if (path === '/pedido' && (!publicDemo || new URLSearchParams(location.search).get('demo') === '1')) {
     return <OrderTracking demo={publicDemo} />;
   }
   if (publicDemo && path !== '/') return <Gate title="Versión de demostración" action={() => go('/')} />;
   if (path === '/turnos' || path === '/turnos/') return <Pickup />;
-  if (path === '/activar-cuenta') return <ActivateAccount go={go} session={session} />;
+  if (path === '/activar-cuenta') return ready ? <ActivateAccount go={go} session={session} /> : <LoadingScreen />;
   if (path === '/login') return <Login go={go} />;
   if (/^\/(admin|vendedor|mesero|delivery)(\/|$)/.test(path)) {
+    if (!ready) return <LoadingScreen />;
     if (userId && profileResult?.userId !== userId) return <LoadingScreen />;
     if (userId && profileResult?.error) return <Gate title="No pudimos cargar tu perfil" action={() => go('/login')} />;
     const profile = userId && profileResult?.profile;
@@ -164,18 +168,20 @@ function Storefront({ go }) {
   useEffect(() => { writeOrderStorage('atipax-cart-v1', cart); }, [cart]);
   useEffect(() => { writeOrderStorage('atipax-order-v1', lastOrder); }, [lastOrder]);
   const [category, setCategory] = useState('Todos'), [query, setQuery] = useState(''), [cartOpen, setCartOpen] = useState(false), [loading, setLoading] = useState(true), [notice, setNotice] = useState('');
+  const [catalogError, setCatalogError] = useState(false);
+  const catalogRequest = useRef(0);
   const load = async () => {
-    if (!supabase) return setLoading(false);
+    const request = ++catalogRequest.current;
+    setCatalogError(false);
     setLoading(true);
     try {
-      const [items, categories, opinions, offers, availability, comboResponse] = await Promise.all([
+      if (!supabase) throw new Error('Supabase no disponible');
+      const [items, categories, availability] = await Promise.all([
         unwrap(supabase.from('productos').select('*').eq('activo', true).order('destacado', { ascending: false })),
         unwrap(supabase.from('categorias').select('id,nombre').eq('activo', true)),
-        unwrap(supabase.from('opiniones_web').select('id,nombre_publico,puntuacion,comentario,creado_en').eq('visible', true).order('creado_en', { ascending: false }).limit(6)),
-        unwrap(supabase.from('promociones_web').select('*').eq('activo', true).order('creado_en', { ascending: false })),
         loadAvailability(),
-        supabase.from('combos_web').select('*').eq('activo', true).order('prioridad', { ascending: false }),
       ]);
+      if (request !== catalogRequest.current) return;
       setCart((saved) => {
         const currentProducts = new Map(items.map((item) => [item.id, item]));
         return saved.reduce((valid, line) => {
@@ -192,11 +198,30 @@ function Storefront({ go }) {
         }, []);
       });
       const names = Object.fromEntries(categories.map((item) => [item.id, item.nombre]));
-      setProducts(items.map((item) => ({ ...item, imagen_url: assetPath(catalogPhoto(item)), exhaustedOptions: availability.get(item.id), categoria: names[item.categoria_id] || 'Cafetería' }))); setReviews(opinions); setPromos(offers);
-      if (!comboResponse.error) setComboRows(comboResponse.data ?? []);
-    } catch (error) { setNotice(`No pudimos cargar el menu: ${error.message}`); } finally { setLoading(false); }
+      setProducts(items.map((item) => ({ ...item, imagen_url: assetPath(catalogPhoto(item)), exhaustedOptions: availability.get(item.id), categoria: names[item.categoria_id] || 'Cafetería' })));
+    } catch {
+      if (request === catalogRequest.current) setCatalogError(true);
+    } finally {
+      if (request === catalogRequest.current) setLoading(false);
+    }
   };
   useEffect(() => { load(); }, []);
+
+  useEffect(() => {
+    if (loading || catalogError || !supabase) return;
+    let active = true;
+    const update = async (query, setData) => {
+      const { data, error } = await query;
+      if (active && !error) setData(data ?? []);
+    };
+    const now = new Date().toISOString();
+    update(supabase.from('opiniones_web').select('id,nombre_publico,puntuacion,comentario,creado_en')
+      .eq('visible', true).order('creado_en', { ascending: false }).limit(6), setReviews);
+    update(supabase.from('promociones_web').select('*').eq('activo', true)
+      .lte('empieza_en', now).or('termina_en.is.null,termina_en.gt.' + now).order('creado_en', { ascending: false }), setPromos);
+    update(supabase.from('combos_web').select('*').eq('activo', true).order('prioridad', { ascending: false }), setComboRows);
+    return () => { active = false; };
+  }, [loading, catalogError]);
 
 
   const categories = ['Todos', ...new Set(products.map((item) => item.categoria))];
@@ -332,7 +357,11 @@ function Storefront({ go }) {
           <button type="button" className={category === name ? 'active' : ''} aria-pressed={category === name}
             onClick={() => setCategory(name)} key={name}>{withoutAccents(name)}</button>)}</div>
       </div>
-      {loading ? <div><div className="atipax-catalog-loading" role="status"><CoffeeCup /> Cargando la carta…</div><SkeletonGrid /></div> : <>
+      {loading ? <div><div className="atipax-catalog-loading" role="status"><CoffeeCup /> Cargando la carta…</div><SkeletonGrid /></div> : catalogError
+        ? <div className="atipax-catalog-error">
+          <p role="alert">No pudimos cargar la carta. {quantity > 0 && 'Tu pedido sigue guardado.'}</p>
+          <button type="button" className="secondary-button" onClick={load}><RefreshCw aria-hidden="true" /> Reintentar</button>
+        </div> : <>
         <div className="atipax-menu-results">
           <p className="atipax-menu-count" role="status">{filtered.length} {filtered.length === 1 ? 'producto' : 'productos'}</p>
           <label>Ordenar <select value={sortOrder} onChange={(event) => setSortOrder(event.target.value)}>
@@ -350,7 +379,7 @@ function Storefront({ go }) {
     </section>
     {!publicDemo && <StorePickupGuide address={STORE.address} />}
     <StoreFilms />
-    <section id="nosotros" className="story-section"><img src={sitePath('/assets/ambiente.jpg')} alt="Ambiente interior de Atipax Cafeteria" /><div><span className="eyebrow">NUESTRA CASA</span><h2>Los mejores momentos no tienen prisa.</h2><p>En Atipax creemos que un buen cafe cambia el ritmo del dia. Ven por tu favorito, quedate por el momento.</p><div className="facts"><span>{STORE.hours}</span><span>{STORE.address}</span></div></div></section>
+    <section id="nosotros" className="story-section"><img src={sitePath('/assets/ambiente.jpg')} alt="Ambiente interior de Atipax Cafeteria" loading="lazy" decoding="async" /><div><span className="eyebrow">NUESTRA CASA</span><h2>Los mejores momentos no tienen prisa.</h2><p>En Atipax creemos que un buen cafe cambia el ritmo del dia. Ven por tu favorito, quedate por el momento.</p><div className="facts"><span>{STORE.hours}</span><span>{STORE.address}</span></div></div></section>
     <section id="ubicacion" className="content-section location"><div><SectionTitle eyebrow="TE ESPERAMOS" title="Encuentranos" /><p>{STORE.address}{STORE.hours && ` · ${STORE.hours}`}</p>{STORE.phone && <a className="secondary-button" href={`https://wa.me/${STORE.phone}`} target="_blank" rel="noreferrer">Escribir por WhatsApp</a>}</div><div className="map-card"><MapPin /><b>{STORE.name}</b><span>{STORE.address}</span></div></section>
     <section className="content-section reviews"><SectionTitle eyebrow="VOCES DE NUESTRA COMUNIDAD" title="Lo que dicen nuestros clientes" /><div className="review-grid">{reviews.map((review) => <article key={review.id}><div className="stars">{'★'.repeat(review.puntuacion)}</div><p>“{withoutAccents(review.comentario)}”</p><b>{review.nombre_publico}</b></article>)}<ReviewForm notify={setNotice} /></div></section>
   </main><footer><Brand storefront onClick={() => go('/')} /><span>© 2026 Atipax Cafeteria</span><a href={sitePath('/login')} onClick={follow('/login')}>Acceso del equipo</a></footer>
@@ -361,7 +390,9 @@ function Storefront({ go }) {
         {lastOrder.token && <a className="secondary-button" href={sitePath(`/pedido#${lastOrder.token}`)} onClick={follow(`/pedido#${lastOrder.token}`)}>Seguir mi pedido</a>}</div>
     </section>}
     {quantity > 0 && <button className="mobile-order-button" type="button" aria-haspopup="dialog" onClick={() => setCartOpen(true)}>
-      <ShoppingBag aria-hidden="true" /><span>Ver pedido · {quantity}</span><strong>{money(cartTotal(cart))}</strong>
+      <span className="mobile-order-icon"><ShoppingBag aria-hidden="true" /></span>
+      <span className="mobile-order-copy">Ver mi pedido<small>{quantity} {quantity === 1 ? 'producto' : 'productos'}</small></span>
+      <strong>{money(cartTotal(cart))}</strong><ChevronRight aria-hidden="true" />
     </button>}
     <OrderCart open={cartOpen} items={cart} demo={publicDemo}
       suggestions={products.filter((product) => !inCart(product.id) && cartLimit(product) > 0 && ['Postres','Cafés'].includes(product.categoria)).slice(0, 2)}
@@ -371,7 +402,7 @@ function Storefront({ go }) {
           setDetail(product);
           setDetailFromCart(true);
         } else add(product);
-      }} ready={!loading && products.length > 0} onClose={() => setCartOpen(false)}
+      }} ready={!loading && !catalogError && products.length > 0} onClose={() => setCartOpen(false)}
       onBrowse={() => { setCartOpen(false); requestAnimationFrame(() => document.getElementById('menu')?.scrollIntoView()); }}
       onChangeQuantity={changeQty} onEdit={editLine} onOrderPlaced={(receipt) => { setLastOrder(receipt); setCart([]); }} />
   </div>;
@@ -502,6 +533,7 @@ function PrivateArea({ path, go, session, profile }) {
         </button>
       </div>
     </header>{error && <Alert text={error} />}{notice && <Toast text={notice} close={() => setNotice('')} />}
+    <Suspense fallback={<p role="status">Cargando seccion…</p>}>
     {tab === 'resumen' && <>
       <Panel title="Pantallas del local">
         <div className="dashboard-screen-links">
@@ -530,6 +562,7 @@ function PrivateArea({ path, go, session, profile }) {
     {tab === 'promociones' && admin && <><Promotions userId={session.user.id} notify={setNotice} /><ComboEditor products={products} notify={setNotice} /></>}
     {tab === 'opiniones' && admin && <ReviewModeration notify={setNotice} />}
     {tab === 'auditoria' && admin && <AuditPanel staff={staff} dashboardRefresh={historyRefresh} />}
+    </Suspense>
   </main></div>;
 }
 

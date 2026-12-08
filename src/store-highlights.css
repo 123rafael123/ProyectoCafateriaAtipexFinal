@@ -358,3 +358,46 @@
 @media (prefers-reduced-motion: reduce) {
   .menu-section .skeleton { animation: none; }
 }
+
+.atipax-film-player {
+  min-width: 0;
+  aspect-ratio: 16 / 9;
+  border-radius: 1rem;
+  background: #091d28;
+}
+.atipax-combo-price { display: grid; gap: .25rem; }
+.atipax-combo-price small { color: #36576a; font-size: .82rem; font-weight: 600; }
+.atipax-catalog-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .8rem;
+  padding: 1rem;
+  border: 1px solid #bcd6e5;
+  border-radius: .9rem;
+  background: #fff;
+}
+.atipax-catalog-error p { margin: 0; }
+@media (max-width: 640px) {
+  .site-shell .mobile-order-button {
+    min-height: 4rem;
+    padding: .55rem .85rem;
+    gap: .6rem;
+    background: #123b57;
+    text-align: left;
+  }
+  .mobile-order-icon {
+    flex: 0 0 auto;
+    display: grid;
+    place-items: center;
+    width: 2.15rem;
+    height: 2.15rem;
+    border-radius: .55rem;
+    color: #123b57;
+    background: #d5edf8;
+  }
+  .mobile-order-copy { display: grid; line-height: 1.25; }
+  .mobile-order-copy small { color: #d5edf8; font-weight: 500; }
+  .site-shell .mobile-order-button strong { font-variant-numeric: tabular-nums; }
+}

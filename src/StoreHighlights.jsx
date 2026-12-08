@@ -150,13 +150,16 @@ export function StoreOffers({ promotions, combos, addCombo, startCombo, loading,
       {combos.length > 0 ? <div className="atipax-combo-grid">
         {combos.map(({ id, title, entries, defaults, available, total, tone }) => <article key={id || title} className="atipax-combo" data-tone={tone} aria-label={withoutAccents(title)}>
           <div className="atipax-combo-photos">
-            {entries.map(({ id, nombre, imagen_url }) => <img key={id} src={imagen_url} alt={withoutAccents(nombre)} decoding="async" />)}
+            {entries.map(({ id, nombre, imagen_url }) => <img key={id} src={imagen_url} alt={withoutAccents(nombre)} loading="lazy" decoding="async" />)}
             <span aria-hidden="true"><Plus /></span>
           </div>
           <div className="atipax-combo-copy">
             <h4>{withoutAccents(title)}</h4>
             <p>{entries.map(({ nombre }) => withoutAccents(nombre)).join(' + ')}</p>
-            <strong>{money(total)}</strong>
+            <div className="atipax-combo-price">
+              <strong>{money(total)}</strong>
+              <small>Por separado {defaults.map(({ precio }) => money(precio)).join(' + ')}</small>
+            </div>
             <div className="atipax-combo-actions">
               <button type="button" className="primary-button" disabled={!available} onClick={() => addCombo(title, defaults)}>
                 <Plus aria-hidden="true" /> {available ? 'Agregar combo' : 'Sin unidades disponibles'}
@@ -200,7 +203,21 @@ const gallery = [
 export function StoreFilms() {
   const [selected, setSelected] = useState(0);
   const [photoIndex, setPhotoIndex] = useState(0);
+  const [showVideo, setShowVideo] = useState(false);
+  const player = useRef(null);
   const dialog = useRef(null);
+  useEffect(() => {
+    if (showVideo) return;
+    if (!window.IntersectionObserver) {
+      setShowVideo(true);
+      return;
+    }
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) setShowVideo(true);
+    }, { rootMargin: '240px' });
+    observer.observe(player.current);
+    return () => observer.disconnect();
+  }, [showVideo]);
   const film = films[selected];
   const [photoPath, photoCaption] = gallery[photoIndex];
   const movePhoto = (direction) => setPhotoIndex((index) => (index + direction + gallery.length) % gallery.length);
@@ -215,12 +232,14 @@ export function StoreFilms() {
         <p>Elige tu grano, cambia la leche o añade un shot extra.</p>
         <div className="atipax-film-actions" aria-label="Videos de Atipax">
           {films.map(({ name }, index) => <button key={name} type="button" aria-pressed={index === selected}
-            onClick={() => setSelected(index)}><Play aria-hidden="true" />{withoutAccents(name)}</button>)}
+            onClick={() => { setSelected(index); setShowVideo(true); }}><Play aria-hidden="true" />{withoutAccents(name)}</button>)}
         </div>
         <a href="#menu">Personaliza tu cafe <ArrowRight aria-hidden="true" /></a>
       </div>
-      <video key={film.video} controls muted playsInline preload="none"
-        poster={sitePath(film.poster)} src={sitePath(film.video)} aria-label={film.name} />
+      <div className="atipax-film-player" ref={player}>
+        {showVideo && <video key={film.video} controls muted playsInline preload="none"
+          poster={sitePath(film.poster)} src={sitePath(film.video)} aria-label={film.name} />}
+      </div>
     </div>
     <div className="atipax-gallery-grid">
       {gallery.map(([path, caption], index) => <figure key={path}>
