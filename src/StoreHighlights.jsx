@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowDownRight, ArrowLeft, ArrowRight, Coffee, GlassWater, IceCreamCone, Play, Plus, Sandwich, SlidersHorizontal, TicketPercent } from 'lucide-react';
-import { sitePath } from './lib/sitePaths.js';
+import { assetPath, sitePath } from './lib/sitePaths.js';
 import { cartLimit, money } from './lib/format';
 import { configuredProduct, initialProductExtras, productOptionGroups } from './lib/productOptions';
 import './store-highlights.css';
@@ -28,7 +28,7 @@ export function StoreHero({ featured, addCombo, onCategory }) {
       <div className="atipax-hero-actions">
         {featured?.available
           ? <button className="primary-button" type="button" onClick={() => addCombo(featured.title, featured.defaults)}>
-            <Plus aria-hidden="true" /> Agregar Pausa dulce · {money(featured.total)}
+            <Plus aria-hidden="true" /> Agregar {featured.title} · {money(featured.total)}
           </button>
           : <a className="primary-button" href="#menu" onClick={() => onCategory('Todos')}>Explorar la carta <ArrowDownRight aria-hidden="true" /></a>}
         <a className="atipax-hero-link" href="#promos">Ver promos y combos <ArrowRight aria-hidden="true" /></a>
@@ -62,10 +62,15 @@ const promotionPhotos = {
   DEMOBATIDO15: '/assets/productos/batido-frutilla.jpg',
 };
 
-export function storeCombos(products, inCart) {
+export function storeCombos(products, inCart, rows) {
   const byName = new Map(products.map((product) => [product.nombre, product]));
-  return pairings.flatMap((pairing) => {
-    const entries = pairing.items.map((name) => byName.get(name));
+  const byId = new Map(products.map((product) => [product.id, product]));
+  const offers = rows === null ? pairings : rows.map((row) => ({
+    id: row.id, title: row.titulo, ids: [row.producto_1, row.producto_2], tone: 'coffee',
+    featured: row.producto_1 === byName.get('Capuchino')?.id && row.producto_2 === byName.get('Brownie')?.id,
+  }));
+  return offers.flatMap((pairing) => {
+    const entries = pairing.ids ? pairing.ids.map((id) => byId.get(id)) : pairing.items.map((name) => byName.get(name));
     if (entries.some((product) => !product)) return [];
     const defaults = entries.map((product) => configuredProduct(product, initialProductExtras(product)));
     const available = defaults.every((product) => cartLimit(product) > inCart(product.id)
@@ -84,7 +89,7 @@ export function StoreOffers({ promotions, combos, addCombo, startCombo, loading 
     <section id="combos" aria-labelledby="store-combos-title">
       <h3 id="store-combos-title" className="atipax-offers-label"><Coffee aria-hidden="true" /> Combos de la casa</h3>
       {combos.length > 0 ? <div className="atipax-combo-grid">
-        {combos.map(({ title, entries, defaults, available, total, tone }) => <article key={title} className="atipax-combo" data-tone={tone} aria-label={title}>
+        {combos.map(({ id, title, entries, defaults, available, total, tone }) => <article key={id || title} className="atipax-combo" data-tone={tone} aria-label={title}>
           <div className="atipax-combo-photos">
             {entries.map(({ id, nombre, imagen_url }) => <img key={id} src={imagen_url} alt={nombre} decoding="async" />)}
             <span aria-hidden="true"><Plus /></span>
@@ -109,7 +114,7 @@ export function StoreOffers({ promotions, combos, addCombo, startCombo, loading 
       <h3 id="store-promotions-title" className="atipax-offers-label"><TicketPercent aria-hidden="true" /> Promociones vigentes</h3>
       <div className="atipax-promo-grid">
         {promotions.map((promo) => <article className="atipax-promo" key={promo.id}>
-          <img src={sitePath(promotionPhotos[promo.codigo] || '/assets/carta-barra.jpg')} alt="" loading="lazy" decoding="async" />
+          <img src={assetPath(promo.imagen_url) || sitePath(promotionPhotos[promo.codigo] || '/assets/carta-barra.jpg')} alt="" loading="lazy" decoding="async" />
           <div className="atipax-promo-copy">
             {Number(promo.descuento) > 0 && <span className="atipax-promo-rate">{promo.descuento}% de descuento</span>}
             <h4>{promo.titulo}</h4>

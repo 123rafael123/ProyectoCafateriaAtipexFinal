@@ -6,11 +6,14 @@ import { money, orderStatus } from './lib/format.js';
 const pickupSteps = ['recibido', 'preparando', 'listo', 'entregado'];
 const deliverySteps = ['recibido', 'preparando', 'listo', 'en_camino', 'entregado'];
 
-export function OrderTracking() {
+const sample = { code: 'DEMO-001', estado: 'preparando', total: 28, entrega: 'recoger' };
+
+export function OrderTracking({ demo = false }) {
   const token = location.hash.slice(1);
-  const [order, setOrder] = useState(null);
-  const [message, setMessage] = useState('Consultando pedido…');
+  const [order, setOrder] = useState(demo ? sample : null);
+  const [message, setMessage] = useState(demo ? '' : 'Consultando pedido…');
   useEffect(() => {
+    if (demo) return;
     if (!supabase || !/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(token)) {
       setMessage('Abre el enlace privado que recibiste al confirmar tu pedido.');
       return;
@@ -26,19 +29,20 @@ export function OrderTracking() {
     };
     refresh();
     return () => { active = false; clearTimeout(timer); };
-  }, [token]);
+  }, [demo, token]);
 
   const delivery = order?.entrega === 'delivery';
   const steps = delivery ? deliverySteps : pickupSteps;
   const deliveryLabel = delivery ? 'Entrega a domicilio' : order?.entrega === 'mesa' ? 'En el local' : 'Para recoger';
-  return <main className="auth-page"><section className="auth-card" aria-labelledby="tracking-title">
+  return <main className="auth-page"><section className="auth-card order-tracking" aria-labelledby="tracking-title">
     <img src={sitePath('/assets/atipax-mark.png')} alt="Atipax" />
     <h1 id="tracking-title">Estado de tu pedido</h1>
+    {demo && <p>Demostración · Pedido de ejemplo.</p>}
     {order && <>
       <p aria-live="polite"><strong>{orderStatus[order.estado] || order.estado}</strong> · Código {order.code}</p>
-      {order.estado !== 'cancelado' && <ol>{steps.map((status, index) =>
+      {order.estado !== 'cancelado' && <ol className="order-tracking__steps">{steps.map((status, index) =>
         <li key={status} aria-current={status === order.estado ? 'step' : undefined}
-          style={{ fontWeight: index <= steps.indexOf(order.estado) ? 700 : 400 }}>{orderStatus[status]}</li>)}</ol>}
+          data-reached={index <= steps.indexOf(order.estado)}>{orderStatus[status]}</li>)}</ol>}
       <p>{deliveryLabel} · {money(order.total)}</p>
     </>}
     {message && <p role="status">{message}</p>}

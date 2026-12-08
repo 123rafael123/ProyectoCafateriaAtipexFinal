@@ -9,6 +9,7 @@ const answer = (route, body) => route.fulfill({ json: body });
 test.beforeEach(async ({ page }) => {
   await page.route('**/rest/v1/**', async (route) => {
     const name = new URL(route.request().url()).pathname.split('/').at(-1);
+    if (name === 'combos_web') return route.fulfill({ status: 404, json: { code: 'PGRST205' } });
     if (name === 'productos') return answer(route, products);
     if (name === 'categorias') return answer(route, [{id:'cafes',nombre:'Cafés'},{id:'postres',nombre:'Postres'}]);
     if (name === 'crear_pedido_kiosco') return answer(route, { code:'QA-123',total:12 });
@@ -101,8 +102,8 @@ test('si otro kiosco toma la mesa conserva el carrito y permite elegir otra', as
   await button(page,'Confirmar pedido').click();
   await expect(page.getByText('QA-456')).toBeVisible();
 });
-test('permite seleccionar efectivo', async ({page}) => {
-  await cart(page); await page.getByRole('radio',{name:/Efectivo/}).check(); await expect(page.getByRole('radio',{name:/Efectivo/})).toBeChecked();
+test('el kiosco muestra únicamente efectivo', async ({page}) => {
+  await cart(page); await expect(page.getByText('Efectivo', {exact:true})).toBeVisible(); await expect(page.getByText('QR bancario')).toHaveCount(0);
 });
 test('confirma y muestra comprobante con pago simulado', async ({page}) => {
   await cart(page); await button(page,'Confirmar pedido').click();
@@ -171,7 +172,7 @@ test('la voz revisa el carrito y solo lo envía tras confirmar el resumen', asyn
   await say('Enviar pedido');
   await say('Sí enviar');
   await expect(page.getByText('QA-VOICE')).toBeVisible();
-  await expect(page.getByText(/paga .* con el QR del negocio/)).toBeVisible();
+  await expect(page.getByText(/paga .* en efectivo/)).toBeVisible();
   expect(writes).toBe(1);
 });
 
@@ -262,4 +263,25 @@ test('la carta móvil guarda favoritos al recargar y busca aunque falten tildes'
   await expect(menu.getByRole('heading', { name: 'Brownie' })).toHaveCount(0);
   await menu.getByRole('button', { name: 'Favorito: Tiramisú en vaso' }).click();
   await expect(menu.getByText('Toca el corazón de un producto para guardarlo aquí.')).toBeVisible();
+});
+
+test('el pedido web muestra un QR y un enlace privado para seguirlo', async ({ page }) => {
+  const token = '10000000-0000-4000-8000-000000000001';
+  await page.route('**/rest/v1/rpc/crear_pedido_web_seguible', (route) => answer(route, { code: 'QA-WEB', token }));
+  await page.route('**/rest/v1/rpc/consultar_pedido_web', (route) => {
+    expect(route.request().postDataJSON()).toEqual({p_token: token});
+    return answer(route, { code:'QA-WEB', estado:'preparando', entrega:'recoger', total:12 });
+  });
+  await page.goto('/');
+  await page.locator('#menu article').filter({hasText:'Brownie'}).getByRole('button', {name:'Agregar', exact:true}).click();
+  await button(page, /Abrir pedido con 1/).click();
+  await button(page, 'Continuar pedido').click();
+  await page.getByLabel('Nombre', {exact:true}).fill('Cliente de prueba');
+  await page.getByLabel('Teléfono', {exact:true}).fill('00000000');
+  await button(page, 'Confirmar pedido').click();
+  await expect(page.getByRole('img', {name:/Escanea este QR/})).toHaveAttribute('src', /^data:image\/png/);
+  await page.getByRole('dialog').getByRole('link', {name:'Seguir mi pedido'}).click();
+  await expect(page.getByRole('heading', {name:'Estado de tu pedido'})).toBeVisible();
+  await expect(page.getByText('QA-WEB', {exact:false})).toBeVisible();
+  await expect(page.locator('[aria-current=step]')).toHaveText('Preparando');
 });

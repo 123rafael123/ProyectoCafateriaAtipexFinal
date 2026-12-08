@@ -1,4 +1,4 @@
-import { sitePath } from './lib/sitePaths.js';
+import { OrderTrackingQr } from './OrderTrackingQr.jsx';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowRight, Armchair, Check, Coffee, Minus, Plus, ShoppingBag, Trash2, X } from 'lucide-react';
 import { cartLimit, cartTotal, money, normalizeCart } from './lib/format.js';
@@ -146,11 +146,13 @@ export function OrderCart({ open, items, ready, demo = false, suggestions = [], 
           <ul className="order-cart__preview-list">
             {items.map((item) => <li key={item.lineId || item.id}>{item.cantidad} × {item.nombre}</li>)}
           </ul>
+          <OrderTrackingQr demo />
         </div>}
 
         {step === 'details' && <form id="order-cart-form" className="order-cart__form" onSubmit={submit}>
           <fieldset disabled={sending}>
             <legend>¿Dónde vas a disfrutar tu pedido?</legend>
+            <p>Pago en efectivo al presentar tu código en caja.</p>
             <div className="order-cart__delivery">
               {modes.map(([id, label]) => {
                 const Icon = id === 'mesa' ? Armchair : ShoppingBag;
@@ -178,7 +180,7 @@ export function OrderCart({ open, items, ready, demo = false, suggestions = [], 
           <span><Check aria-hidden="true" /></span>
           <p>{receipt.delivery === 'mesa' ? 'Muestra este código al equipo.' : 'Guarda el código para recoger tu pedido.'}</p>
           {receipt.code && <div className="order-cart__code"><span>Código de pedido</span><strong>{receipt.code}</strong></div>}
-          {receipt.token && <a className="secondary-button" href={sitePath(`/pedido#${receipt.token}`)}>Seguir mi pedido</a>}
+          {receipt.token && <OrderTrackingQr token={receipt.token} />}
           <p className="order-cart__receipt-total">Total <strong>{money(receipt.total)}</strong></p>
         </div>}
       </div>

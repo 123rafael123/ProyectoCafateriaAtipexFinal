@@ -34,9 +34,8 @@ export function OrderPayment({ order, onPaid }) {
     <span className="status status-recibido">Pendiente de pago</span>
     <label>Método de pago <select required value={method} onChange={(event) => setMethod(event.target.value)} disabled={busy}>
       <option value="">Elegir método</option>
-      {paymentMethods.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+      {paymentMethods.filter(([id]) => id !== 'qr').map(([id, label]) => <option key={id} value={id}>{label}</option>)}
     </select></label>
-    {method === 'qr' && <small>Verifica el abono y el importe en la cuenta antes de confirmar.</small>}
     <button className="primary-button" disabled={busy || !method}><Wallet aria-hidden="true" /> {busy ? 'Registrando…' : 'Confirmar cobro'}</button>
     {error && <p role="alert">{error}</p>}
   </form>;

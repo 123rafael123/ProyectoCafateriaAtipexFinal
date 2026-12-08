@@ -158,16 +158,10 @@
 .kiosk-review .kiosk-table-card input { width:100%; min-height:46px; margin-top:.35rem; padding:.55rem .65rem; border:1px solid #a4c7dd; border-radius:.6rem; background:white; color:#173e5c; }
 .kiosk-payment-options { min-width:0; display:grid; gap:.55rem; border:0; padding:0; margin:0; }
 .kiosk-payment-options legend { padding:0 0 .55rem; font-weight:800; }
-.kiosk-review label.kiosk-payment-option { position:relative; display:grid; grid-template-columns:auto 1fr auto; gap:.55rem; align-items:center; max-width:none; min-height:65px; padding:.55rem; border:1px solid #cddfea; border-radius:.75rem; cursor:pointer; }
-.kiosk-payment-option input { position:absolute; width:1px; min-height:0; height:1px; opacity:0; }
-.kiosk-payment-option:has(input:checked) { background:#e1f0fb; border-color:#367ba5; }
-.kiosk-payment-option:has(input:focus-visible) { outline:3px solid #167bab; outline-offset:2px; }
+.kiosk-review .kiosk-payment-option { display:grid; grid-template-columns:auto 1fr; gap:.65rem; align-items:center; min-height:65px; padding:.65rem; border:1px solid #cddfea; border-radius:.75rem; background:#e1f0fb; }
 .kiosk-choice-icon { display:grid; place-items:center; width:40px; height:40px; border-radius:.65rem; background:#dceefb; color:#225c83; }
 .kiosk-choice-icon svg { width:22px; height:22px; }
 .kiosk-payment-option small { display:block; color:#395f7a; font-size:.78rem; }
-.kiosk-payment-check { display:grid; place-items:center; width:22px; height:22px; border:1px solid #88abc2; border-radius:50%; color:transparent; }
-.kiosk-payment-check svg { width:14px; height:14px; }
-.kiosk-payment-option:has(input:checked) .kiosk-payment-check { color:white; background:#226995; border-color:#226995; }
 .kiosk-review-total { display:flex; align-items:center; justify-content:space-between; gap:.5rem; border-top:1px solid #d6e7f2; padding-top:.8rem; }
 .kiosk-review-total strong { font-size:1.35rem; }
 .kiosk-review .kiosk-primary { min-height:54px; }

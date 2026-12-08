@@ -19,6 +19,7 @@ import { KitchenQueue } from './KitchenQueue';
 import { useOrderAlerts } from './lib/orderAlerts';
 import { TablePlan } from './TablePlan.jsx';
 import { AuditPanel } from './AuditPanel.jsx';
+import { ComboEditor } from './ComboEditor.jsx';
 import { OrderTracking } from './OrderTracking.jsx';
 import { supabase, unwrap } from './lib/supabase.js';
 import { adjustCart, cartLimit, cartTotal, dateTime, money, nextOrderStatus, orderStatus } from './lib/format.js';
@@ -66,9 +67,11 @@ function App() {
   }, [userId]);
   if (!ready) return <LoadingScreen />;
   if (path === '/kiosco' || path === '/kiosco/') return <Kiosk />;
+  if (path === '/pedido' && (!publicDemo || new URLSearchParams(location.search).get('demo') === '1')) {
+    return <OrderTracking demo={publicDemo} />;
+  }
   if (publicDemo && path !== '/') return <Gate title="Versión de demostración" action={() => go('/')} />;
   if (path === '/turnos' || path === '/turnos/') return <Pickup />;
-  if (path === '/pedido') return <OrderTracking />;
   if (path === '/activar-cuenta') return <ActivateAccount go={go} session={session} />;
   if (path === '/login') return <Login go={go} />;
   if (/^\/(admin|vendedor|mesero|delivery)(\/|$)/.test(path)) {
@@ -124,6 +127,7 @@ function Storefront({ go }) {
   const [detailFromCart, setDetailFromCart] = useState(false);
   const inCart = (id) => cart.filter((item) => item.id === id).reduce((sum, item) => sum + item.cantidad, 0);
   const [products, setProducts] = useState([]), [promos, setPromos] = useState([]), [reviews, setReviews] = useState([]);
+  const [comboRows, setComboRows] = useState(null);
   const [cart, setCart] = useState(() => {
     const saved = readOrderStorage('atipax-cart-v1', []);
     return Array.isArray(saved) ? saved.filter((item) => item?.id && Number.isInteger(item.cantidad) && item.cantidad > 0) : [];
@@ -136,12 +140,13 @@ function Storefront({ go }) {
     if (!supabase) return setLoading(false);
     setLoading(true);
     try {
-      const [items, categories, opinions, offers, availability] = await Promise.all([
+      const [items, categories, opinions, offers, availability, comboResponse] = await Promise.all([
         unwrap(supabase.from('productos').select('*').eq('activo', true).order('destacado', { ascending: false })),
         unwrap(supabase.from('categorias').select('id,nombre').eq('activo', true)),
         unwrap(supabase.from('opiniones_web').select('id,nombre_publico,puntuacion,comentario,creado_en').eq('visible', true).order('creado_en', { ascending: false }).limit(6)),
         unwrap(supabase.from('promociones_web').select('*').eq('activo', true).order('creado_en', { ascending: false })),
         loadAvailability(),
+        supabase.from('combos_web').select('*').eq('activo', true).order('prioridad', { ascending: false }),
       ]);
       setCart((saved) => {
         const currentProducts = new Map(items.map((item) => [item.id, item]));
@@ -160,12 +165,13 @@ function Storefront({ go }) {
       });
       const names = Object.fromEntries(categories.map((item) => [item.id, item.nombre]));
       setProducts(items.map((item) => ({ ...item, imagen_url: assetPath(catalogPhoto(item)), exhaustedOptions: availability.get(item.id), categoria: names[item.categoria_id] || 'Cafetería' }))); setReviews(opinions); setPromos(offers);
+      if (!comboResponse.error) setComboRows(comboResponse.data ?? []);
     } catch (error) { setNotice(`No pudimos cargar el menú: ${error.message}`); } finally { setLoading(false); }
   };
   useEffect(() => { load(); }, []);
   const categories = ['Todos', ...new Set(products.map((item) => item.categoria))];
   const selectCategory = (name) => { setCategory(name); setQuery(''); setSavedOnly(false); };
-  const combos = storeCombos(products, inCart);
+  const combos = storeCombos(products, inCart, comboRows);
   const companion = detail && !editingLine && !combo && !detailFromCart && combos
     .find(({ entries }) => entries.some(({ id }) => id === detail.id))?.entries.find((entry) => entry.id !== detail.id && cartLimit(entry) > 0);
   const searchTerms = searchable(query).split(/\s+/);
@@ -439,7 +445,7 @@ function PrivateArea({ path, go, session, profile }) {
     {tab === 'mesas' && <TablesView admin={admin} update={completeOrder} />}
     {tab === 'historial' && <OperationsHistory admin={admin} update={completeOrder} refresh={historyRefresh} onPaid={refresh} />}
     {tab === 'usuarios' && admin && <Staff userId={session.user.id} rows={staff} done={load} notify={setNotice} />}
-    {tab === 'promociones' && admin && <Promotions userId={session.user.id} notify={setNotice} />}
+    {tab === 'promociones' && admin && <><Promotions userId={session.user.id} notify={setNotice} /><ComboEditor products={products} notify={setNotice} /></>}
     {tab === 'opiniones' && admin && <ReviewModeration notify={setNotice} />}
     {tab === 'auditoria' && admin && <AuditPanel staff={staff} dashboardRefresh={historyRefresh} />}
   </main></div>;
@@ -881,6 +887,7 @@ function Promotions({ userId, notify }) {
     const payload = {
       titulo: values.get('titulo').trim(), descripcion: values.get('descripcion').trim(),
       codigo: values.get('codigo').trim() || null,
+      imagen_url: values.get('imagen_url').trim() || null,
       descuento: values.get('descuento') === '' ? null : Number(values.get('descuento')),
       termina_en: values.get('termina_en') ? new Date(values.get('termina_en')).toISOString() : null,
     };
@@ -914,6 +921,7 @@ function Promotions({ userId, notify }) {
         <label>Título<input name="titulo" defaultValue={editing?.titulo} required /></label>
         <label>Descuento %<input name="descuento" type="number" min="0" max="100" step=".01" defaultValue={editing?.descuento ?? ''} /></label>
         <label>Código<input name="codigo" defaultValue={editing?.codigo ?? ''} /></label>
+        <label>Foto de la promoción<input name="imagen_url" type="url" placeholder="https://…" defaultValue={editing?.imagen_url ?? ''} /></label>
         <label>Finaliza<input name="termina_en" type="datetime-local" defaultValue={localExpiration} /></label>
         <label className="full">Descripción<textarea name="descripcion" defaultValue={editing?.descripcion ?? ''} /></label>
         <button className="primary-button" disabled={busy}>Guardar promoción</button>

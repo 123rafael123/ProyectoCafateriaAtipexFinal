@@ -4,7 +4,7 @@ import { KioskVoice } from './KioskVoice';
 import { KioskAttract } from './KioskAttract';
 import { KioskWelcome } from './KioskWelcome';
 import { catalogPhoto } from './lib/catalogPhotos';
-import { Armchair, Banknote, QrCode, Pencil, ChevronLeft } from 'lucide-react';
+import { Armchair, Banknote, Pencil, ChevronLeft } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Check, Coffee, IceCreamCone, Sandwich, CakeSlice, CupSoda, ShoppingBag, Plus, ArrowRight, Utensils } from 'lucide-react';
 import { ProductDetails } from './ProductDetails';
@@ -67,7 +67,6 @@ export function Kiosk() {
   const [cart, setCart] = useState([]);
   const [detail, setDetail] = useState(null);
   const [receipt, setReceipt] = useState(null);
-  const [paymentMethod, setPaymentMethod] = useState('qr');
   const [paymentStatus, setPaymentStatus] = useState('pendiente');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
@@ -118,7 +117,7 @@ export function Kiosk() {
     couponVersion.current++;
     setCoupon(null); setCouponCode(''); setCouponError(''); setCheckingCoupon(false);
     setStage(nextStage); setCart([]); setDetail(null); setReceipt(null); setVoiceTarget(null);
-    setCategory('Todo'); setTable(null); setTableStatus(null); setPaymentMethod('qr'); setPaymentStatus('pendiente'); setError(''); setIdle(false); request.current = null;
+    setCategory('Todo'); setTable(null); setTableStatus(null); setPaymentStatus('pendiente'); setError(''); setIdle(false); request.current = null;
   };
   useEffect(() => {
     if (stage === 'videos' || sending) return;
@@ -162,12 +161,12 @@ export function Kiosk() {
     if (stage !== 'listo' || !speakingReceipt.current || !window.speechSynthesis || !window.SpeechSynthesisUtterance) return;
     speakingReceipt.current = false;
     const code = String(receipt.code).split('').join(' ');
-    const method = paymentMethod === 'efectivo' ? 'en efectivo' : 'con código cu erre';
+    const method = 'en efectivo';
     const message = new window.SpeechSynthesisUtterance('Pedido recibido. Tu código es ' + code + '. Preséntalo en caja para pagar ' + method + '.');
     message.lang = 'es';
     window.speechSynthesis.speak(message);
     return () => window.speechSynthesis.cancel();
-  }, [stage, receipt, paymentMethod]);
+  }, [stage, receipt]);
 
   const openMenu = (delivery) => {
     setMode(delivery); setStage('menu'); refresh();
@@ -325,12 +324,12 @@ export function Kiosk() {
         onOrder={addVoiceOrder} onCheckout={openCheckout} onActivity={() => registerActivity.current?.()} paused={Boolean(detail) || sending}
         voiceActions={{
           ready: mode !== 'mesa' || Boolean(table && (tableAvailable || request.current)),
-          signature: JSON.stringify([mode, table, paymentMethod, coupon, normalizeCart(cart)]),
-          send: () => submit(null, true), chooseTable, choosePayment: setPaymentMethod, remove: removeVoice,
+          signature: JSON.stringify([mode, table, coupon, normalizeCart(cart)]),
+          send: () => submit(null, true), chooseTable, remove: removeVoice,
           summary: () => cart.length ? ['Tu pedido.', ...cart.map((item) => {
             const extras = (item.extras || []).filter(({ unidades, nombre }) => unidades !== 0 && !/^sin /i.test(nombre)).map(({ variante, nombre }) => variante || nombre);
             return item.cantidad + ' de ' + item.nombre + (extras.length ? ' con ' + extras.join(', ') : '') + '.';
-          }), 'Total, ' + total.toFixed(2) + ' bolivianos. Pago en caja ' + (paymentMethod === 'efectivo' ? 'en efectivo.' : 'con código cu erre.')
+          }), 'Total, ' + total.toFixed(2) + ' bolivianos. Pago en caja en efectivo.'
             + (mode === 'mesa' && table ? ' Mesa ' + table + '.' : mode === 'recoger' ? ' Para llevar.' : '')] : [],
         }} />
     </div>}
@@ -434,15 +433,10 @@ export function Kiosk() {
           </>}
           <fieldset className="kiosk-payment-options" disabled={sending}>
             <legend>Pago en caja</legend>
-            {[
-              { id: 'qr', title: 'QR bancario', description: 'Escanea el QR del negocio', Icon: QrCode },
-              { id: 'efectivo', title: 'Efectivo', description: 'Paga al presentar tu código', Icon: Banknote },
-            ].map(({ id, title, description, Icon }) => <label className="kiosk-payment-option" key={id}>
-              <input type="radio" name="payment" checked={paymentMethod === id} onChange={() => setPaymentMethod(id)} />
-              <span className="kiosk-choice-icon"><Icon aria-hidden="true" /></span>
-              <span><b>{title}</b><small>{description}</small></span>
-              <span className="kiosk-payment-check" aria-hidden="true"><Check /></span>
-            </label>)}
+            <div className="kiosk-payment-option">
+              <span className="kiosk-choice-icon"><Banknote aria-hidden="true" /></span>
+              <span><b>Efectivo</b><small>Paga al presentar tu código</small></span>
+            </div>
           </fieldset>
           <div className="kiosk-coupon">
             <label>Cupón <input value={couponCode} maxLength={32} disabled={sending || checkingCoupon}
@@ -463,7 +457,7 @@ export function Kiosk() {
     {stage === 'listo' && <section className="kiosk-receipt"><Check /><h1>Pedido recibido</h1>
       <p>Tu número</p><strong>{receipt.code}</strong>
       <div aria-live="polite">
-        {paymentStatus === 'pendiente' && <><b>Pendiente de pago</b><p>Presenta este código en caja y paga {money(receipt.total)} {paymentMethod === 'qr' ? 'con el QR del negocio' : 'en efectivo'}.</p></>}
+        {paymentStatus === 'pendiente' && <><b>Pendiente de pago</b><p>Presenta este código en caja y paga {money(receipt.total)} en efectivo.</p></>}
         {paymentStatus === 'pagado' && <><b>Pago registrado</b><p>Ya puedes esperar tu pedido. Conserva tu número.</p></>}
         {paymentStatus === 'cancelado' && <p>Pedido cancelado. Consulta en caja si necesitas ayuda.</p>}
       </div>

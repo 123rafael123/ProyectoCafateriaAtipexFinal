@@ -154,10 +154,10 @@ export function KioskVoice({ products, remaining, recentProduct, onOrder, onChec
       return continueAfterReply('Leyendo tu pedido.', summary);
     }
     if (command === 'payment-cash' || command === 'payment-qr') {
-      const method = command === 'payment-cash' ? 'efectivo' : 'qr';
-      actions.choosePayment(method);
       canRetry.current = true;
-      const message = 'Pagarás en caja ' + (method === 'efectivo' ? 'en efectivo.' : 'con código QR.');
+      const message = command === 'payment-qr'
+        ? 'El pago disponible en caja es en efectivo.'
+        : 'Pagarás en caja en efectivo.';
       return continueAfterReply(message, message + ' Cuando estés listo, di enviar pedido.');
     }
     if (command === 'remove') {

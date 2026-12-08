@@ -313,7 +313,43 @@ try {
     assert.deepEqual(await apply('ATIPAX10',10),[discounted]);
   });
 
-  assert.equal(checks, 54);
+  await check('El QR de seguimiento expone solo el estado y la venta en efectivo conserva el detalle', async () => {
+    const [{ result }] = await rows(
+      "select crear_pedido_web_seguible('Cliente ficticio','00000000','recoger','Prueba de integración',$1) result",
+      [JSON.stringify([{ producto_id: product.id, cantidad: 1 }])],
+    );
+    const track = async () => (await rows('select consultar_pedido_web($1) as result', [result.token]))[0].result;
+    assert.deepEqual(await track(), {code:result.code, estado:'recibido', total:Number(product.precio), entrega:'recoger'});
+    await assume(1);
+    const [incoming] = await rows('select id from pedidos where codigo=$1', [result.code]);
+    await rows("update pedidos set estado='preparando' where id=$1", [incoming.id]);
+    await rows("update pedidos set estado='listo' where id=$1", [incoming.id]);
+    await rows("select web_turno_caja('abrir',0)");
+    const [sale] = await checkout(incoming.id);
+    assert.deepEqual(await checkout(incoming.id), [sale]);
+    assert.deepEqual(await rows('select cantidad from venta_items_web where venta_id=$1', [sale.id]), [{cantidad:1}]);
+    await db.exec('reset role; set role anon');
+    assert.equal((await track()).estado, 'listo');
+    await assert.rejects(rows('select * from seguimiento_web'), /permission denied/);
+  });
+  await check('Solo el administrador modifica los combos y archivar los oculta de la carta', async () => {
+    await assume(0);
+    const [combo] = await rows(
+      "insert into combos_web(titulo,producto_1,producto_2) select 'Combo de prueba',$1,id from productos where id<>$1 limit 1 returning id",
+      [product.id],
+    );
+    assert.ok(combo?.id);
+    await db.exec('reset role; set role anon');
+    assert.deepEqual(await rows('select id from combos_web where id=$1', [combo.id]), [combo]);
+    await assert.rejects(rows('update combos_web set activo=false where id=$1', [combo.id]), /permission denied/);
+    await assume(1);
+    assert.deepEqual(await rows('update combos_web set activo=false where id=$1 returning id', [combo.id]), []);
+    await assume(0);
+    assert.deepEqual(await rows('update combos_web set activo=false where id=$1 returning id', [combo.id]), [combo]);
+    await db.exec('reset role; set role anon');
+    assert.deepEqual(await rows('select id from combos_web where id=$1', [combo.id]), []);
+  });
+  assert.equal(checks, 56);
 } finally {
   await db.close();
 }

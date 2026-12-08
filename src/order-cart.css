@@ -230,3 +230,13 @@
   .order-cart__item-end { grid-column:2; grid-row:2; display:flex; align-items:center; justify-content:space-between; }
   .order-cart__item { grid-template-columns:auto minmax(0,1fr); }
 }
+
+.order-tracking-qr { display:grid; justify-items:center; gap:.65rem; padding:1rem; border:1px solid #c6d9e2; border-radius:1rem; background:#f1f7fa; color:#173548; }
+.order-tracking-qr > strong { display:flex; align-items:center; gap:.45rem; }
+.order-tracking-qr img { display:block; width:160px; height:160px; border-radius:.4rem; }
+
+.order-tracking__steps { display:grid; gap:.45rem; margin:.8rem 0; padding:0; list-style:none; text-align:left; }
+.order-tracking__steps li { display:flex; align-items:center; gap:.65rem; padding:.65rem .8rem; border-radius:.65rem; background:#eef4f7; color:#284c5f; }
+.order-tracking__steps li::before { content:''; width:.65rem; height:.65rem; flex:none; border-radius:50%; border:1px solid currentColor; }
+.order-tracking__steps li[data-reached=true]::before { background:currentColor; }
+.order-tracking__steps li[aria-current=step] { color:white; background:#173548; font-weight:750; }
