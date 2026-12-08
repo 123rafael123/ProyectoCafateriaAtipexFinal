@@ -1,10 +1,21 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, X } from 'lucide-react';
+import { ArrowRight, Check, X } from 'lucide-react';
 import { money } from './lib/format';
 import { configuredProduct, initialProductExtras, productOptionGroups } from './lib/productOptions';
 
-export function ProductDetails({ product, editing, combo, remaining, close, add }) {
+const coffeeNotes = {
+  Espresso: ['Intenso', 'Sin leche'],
+  Capuchino: ['Cremoso', 'Espuma de leche'],
+  'Cortado Atipax': ['Intenso', 'Toque de leche'],
+  'Latte a tu gusto': ['Suave', 'Leche a elección'],
+  'Latte de vainilla': ['Suave', 'Vainilla'],
+  'Caramel macchiato': ['Caramelo', 'Con leche'],
+  'Cold brew': ['Frío', 'Infusión en frío'],
+};
+
+export function ProductDetails({ product, editing, combo, remaining, companion, showCompanion, close, add }) {
   const dialog = useRef(null);
+  const tastingNotes = Object.hasOwn(coffeeNotes, product.nombre) ? coffeeNotes[product.nombre] : null;
   const options = product.extras_web || [];
   const exhausted = new Set(product.exhaustedOptions || []);
   const available = options.filter((option) => !exhausted.has(option.id));
@@ -37,6 +48,9 @@ export function ProductDetails({ product, editing, combo, remaining, close, add 
         <h2 id="product-details-title">{product.nombre}</h2>
         {combo && <p className="atipax-combo-step">{combo.title} · {combo.selected.length + 1} de {combo.products.length}</p>}
         {product.descripcion && <p>{product.descripcion}</p>}
+        {tastingNotes && <ul className="atipax-tasting-notes" aria-label="Perfil de sabor">
+          {tastingNotes.map((note) => <li key={note}>{note}</li>)}
+        </ul>}
         {Array.from(Map.groupBy(Array.from(groups.values()).filter((group) => group[0].seccion), (group) => group[0].seccion), ([section, groupsInSection]) =>
           <fieldset className="product-option-group" key={section} disabled={blocked}>
             <legend>{section}</legend>
@@ -104,6 +118,11 @@ export function ProductDetails({ product, editing, combo, remaining, close, add 
           onClick={() => add(item)}>
           {blocked || missingGroup ? 'Sin unidades disponibles' : `${editing ? "Guardar cambios" : "Agregar al pedido"} · ${money(item.precio * units)}`}
         </button>
+        {companion && <button type="button" className="atipax-companion" aria-label={`Queda bien con ${companion.nombre}`} onClick={() => showCompanion(companion)}>
+          <img src={companion.imagen_url} alt="" />
+          <span><small>Queda bien con</small><strong>{companion.nombre}</strong></span>
+          <ArrowRight aria-hidden="true" />
+        </button>}
       </div>
     </div>
   </dialog>;

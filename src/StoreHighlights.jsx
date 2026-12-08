@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowDownRight, ArrowLeft, ArrowRight, Coffee, Gift, IceCreamCone, Play, Plus, Sandwich, SlidersHorizontal, TicketPercent } from 'lucide-react';
+import { ArrowDownRight, ArrowLeft, ArrowRight, Coffee, GlassWater, IceCreamCone, Play, Plus, Sandwich, SlidersHorizontal, TicketPercent } from 'lucide-react';
 import { sitePath } from './lib/sitePaths.js';
 import { cartLimit, money } from './lib/format';
 import { configuredProduct, initialProductExtras, productOptionGroups } from './lib/productOptions';
@@ -7,35 +7,54 @@ import './store-highlights.css';
 
 const favorites = ['Capuchino', 'Emparedado de pollo al pesto', 'Batido de frutilla', 'Brownie'];
 const pairings = [
-  { title: 'Pausa dulce', items: ['Capuchino', 'Brownie'], tone: 'coffee' },
+  { title: 'Pausa dulce', items: ['Capuchino', 'Brownie'], tone: 'coffee', featured: true },
   { title: 'Almuerzo fresco', items: ['Emparedado de pollo al pesto', 'Batido de frutilla'], tone: 'berry' },
   { title: 'Tarde italiana', items: ['Espresso', 'Tiramisú en vaso'], tone: 'cocoa' },
 ];
 
-const shortcuts = [['Cafés', Coffee], ['Emparedados', Sandwich], ['Postres', IceCreamCone]];
+const shortcuts = [
+  ['Cafés', Coffee, '/assets/atipax-capuchino.jpg'],
+  ['Emparedados', Sandwich, '/assets/productos/pollo-pesto.jpg'],
+  ['Batidos', GlassWater, '/assets/productos/batido-frutilla.jpg'],
+  ['Postres', IceCreamCone, '/assets/productos/tiramisu.jpg'],
+];
 
-export function StoreHero({ onCategory }) {
-  return <>
-    <section className="atipax-hero">
-      <div className="atipax-hero-copy">
-        <span className="atipax-hero-location">Atipax Cafetería <i /> Cochabamba</span>
-        <h1>Una pausa.<br /><em>Un buen café.</em></h1>
-        <p>Café, postres y batidos para disfrutar aquí o llevar contigo.</p>
-        <div className="atipax-hero-actions">
-          <a className="primary-button" href="#menu" onClick={() => onCategory('Todos')}>Explorar la carta <ArrowDownRight aria-hidden="true" /></a>
-          <a className="atipax-hero-link" href="#promos">Ver promos y combos <ArrowRight aria-hidden="true" /></a>
-        </div>
+export function StoreHero({ featured, addCombo, onCategory }) {
+  return <section className="atipax-hero">
+    <div className="atipax-hero-copy">
+      <span className="atipax-hero-location">Atipax Cafetería <i /> Cochabamba</span>
+      <h1>Una pausa <em>dulce.</em></h1>
+      <p>Capuchino cremoso y brownie de chocolate, juntos en el combo de la casa.</p>
+      <div className="atipax-hero-actions">
+        {featured?.available
+          ? <button className="primary-button" type="button" onClick={() => addCombo(featured.title, featured.defaults)}>
+            <Plus aria-hidden="true" /> Agregar Pausa dulce · {money(featured.total)}
+          </button>
+          : <a className="primary-button" href="#menu" onClick={() => onCategory('Todos')}>Explorar la carta <ArrowDownRight aria-hidden="true" /></a>}
+        <a className="atipax-hero-link" href="#promos">Ver promos y combos <ArrowRight aria-hidden="true" /></a>
       </div>
-      <div className="atipax-hero-photo">
-        <img src={sitePath('/assets/carta-portada.jpg')} alt="Café de Atipax servido en la barra" fetchPriority="high" />
-        <img className="atipax-hero-dessert" src={sitePath('/assets/atipax-brownie.jpg')} alt="" />
-      </div>
-    </section>
-    <nav className="atipax-shortcuts" aria-label="Explorar la carta">
-      {shortcuts.map(([name, Icon]) => <a key={name} href="#menu" onClick={() => onCategory(name)}><Icon aria-hidden="true" /> {name}<ArrowRight aria-hidden="true" /></a>)}
-      <a href="#promos"><Gift aria-hidden="true" /> Promos y combos<ArrowRight aria-hidden="true" /></a>
+    </div>
+    <div className="atipax-hero-photo">
+      <img src={sitePath('/assets/pausa-dulce.jpg')} alt="Capuchino y brownie servidos juntos en vajilla azul" fetchPriority="high" />
+    </div>
+  </section>;
+}
+
+export function StoreCategories({ categories, onCategory }) {
+  const links = shortcuts.filter(([name]) => categories.includes(name));
+  if (!links.length) return null;
+  return <section className="content-section atipax-categories" aria-labelledby="store-categories-title">
+    <header className="atipax-section-heading">
+      <h2 id="store-categories-title">Explora la carta</h2>
+      <a href="#menu" onClick={() => onCategory('Todos')}>Ver todo <ArrowRight aria-hidden="true" /></a>
+    </header>
+    <nav className="atipax-shortcuts" aria-label="Categorías de la carta">
+      {links.map(([name, Icon, photo]) => <a key={name} href="#menu" onClick={() => onCategory(name)}>
+        <img src={sitePath(photo)} alt="" decoding="async" />
+        <span><Icon aria-hidden="true" /> {name} <ArrowRight aria-hidden="true" /></span>
+      </a>)}
     </nav>
-  </>;
+  </section>;
 }
 
 const promotionPhotos = {
@@ -43,16 +62,20 @@ const promotionPhotos = {
   DEMOBATIDO15: '/assets/productos/batido-frutilla.jpg',
 };
 
-export function StoreOffers({ promotions, products, inCart, addCombo, startCombo, loading }) {
+export function storeCombos(products, inCart) {
   const byName = new Map(products.map((product) => [product.nombre, product]));
-  const combos = pairings.flatMap((pairing) => {
+  return pairings.flatMap((pairing) => {
     const entries = pairing.items.map((name) => byName.get(name));
     if (entries.some((product) => !product)) return [];
     const defaults = entries.map((product) => configuredProduct(product, initialProductExtras(product)));
     const available = defaults.every((product) => cartLimit(product) > inCart(product.id)
       && productOptionGroups(product).size === product.extras.length);
-    return [{ ...pairing, entries, defaults, available }];
+    const total = defaults.reduce((sum, product) => sum + product.precio, 0);
+    return [{ ...pairing, entries, defaults, available, total }];
   });
+}
+
+export function StoreOffers({ promotions, combos, addCombo, startCombo, loading }) {
   return <section id="promos" className="content-section atipax-offers" aria-labelledby="store-offers-title">
     <header className="atipax-section-heading">
       <h2 id="store-offers-title">Promos y combos</h2>
@@ -61,7 +84,7 @@ export function StoreOffers({ promotions, products, inCart, addCombo, startCombo
     <section id="combos" aria-labelledby="store-combos-title">
       <h3 id="store-combos-title" className="atipax-offers-label"><Coffee aria-hidden="true" /> Combos de la casa</h3>
       {combos.length > 0 ? <div className="atipax-combo-grid">
-        {combos.map(({ title, entries, defaults, available, tone }) => <article key={title} className="atipax-combo" data-tone={tone} aria-label={title}>
+        {combos.map(({ title, entries, defaults, available, total, tone }) => <article key={title} className="atipax-combo" data-tone={tone} aria-label={title}>
           <div className="atipax-combo-photos">
             {entries.map(({ id, nombre, imagen_url }) => <img key={id} src={imagen_url} alt={nombre} decoding="async" />)}
             <span aria-hidden="true"><Plus /></span>
@@ -69,7 +92,7 @@ export function StoreOffers({ promotions, products, inCart, addCombo, startCombo
           <div className="atipax-combo-copy">
             <h4>{title}</h4>
             <p>{entries.map(({ nombre }) => nombre).join(' + ')}</p>
-            <strong>{money(defaults.reduce((sum, product) => sum + product.precio, 0))}</strong>
+            <strong>{money(total)}</strong>
             <div className="atipax-combo-actions">
               <button type="button" className="primary-button" disabled={!available} onClick={() => addCombo(title, defaults)}>
                 <Plus aria-hidden="true" /> {available ? 'Agregar combo' : 'Sin unidades disponibles'}
@@ -104,21 +127,35 @@ const films = [
   { name: 'De la carta', video: '/assets/kiosco-productos.mp4', poster: '/assets/productos/caprese.jpg' },
 ];
 
-function StoreFilms() {
+const gallery = [
+  ['/assets/carta-barra.jpg', 'La barra'],
+  ['/assets/carta-portada.jpg', 'Café recién servido'],
+  ['/assets/productos/tiramisu.jpg', 'Postres de la carta'],
+];
+
+export function StoreFilms() {
   const [selected, setSelected] = useState(0);
   const film = films[selected];
-  return <section className="atipax-film" aria-labelledby="atipax-film-title">
-    <div className="atipax-film-copy">
-      <h2 id="atipax-film-title">De la barra a tu mesa</h2>
-      <p>Elige tu grano, cambia la leche o añade un shot extra.</p>
-      <div className="atipax-film-actions" aria-label="Videos de Atipax">
-        {films.map(({ name }, index) => <button key={name} type="button" aria-pressed={index === selected}
-          onClick={() => setSelected(index)}><Play aria-hidden="true" />{name}</button>)}
+  return <section className="content-section atipax-gallery" aria-labelledby="atipax-film-title">
+    <div className="atipax-film">
+      <div className="atipax-film-copy">
+        <h2 id="atipax-film-title">De la barra a tu mesa</h2>
+        <p>Elige tu grano, cambia la leche o añade un shot extra.</p>
+        <div className="atipax-film-actions" aria-label="Videos de Atipax">
+          {films.map(({ name }, index) => <button key={name} type="button" aria-pressed={index === selected}
+            onClick={() => setSelected(index)}><Play aria-hidden="true" />{name}</button>)}
+        </div>
+        <a href="#menu">Personaliza tu café <ArrowRight aria-hidden="true" /></a>
       </div>
-      <a href="#menu">Personaliza tu café <ArrowRight aria-hidden="true" /></a>
+      <video key={film.video} controls muted playsInline preload="none"
+        poster={sitePath(film.poster)} src={sitePath(film.video)} aria-label={film.name} />
     </div>
-    <video key={film.video} controls muted playsInline preload="none"
-      poster={sitePath(film.poster)} src={sitePath(film.video)} aria-label={film.name} />
+    <div className="atipax-gallery-grid">
+      {gallery.map(([path, caption]) => <figure key={path}>
+        <img src={sitePath(path)} alt="" loading="lazy" decoding="async" />
+        <figcaption>{caption}</figcaption>
+      </figure>)}
+    </div>
   </section>;
 }
 
@@ -157,8 +194,5 @@ export function StoreHighlights({ products, renderProduct }) {
   const byName = new Map(products.map((product) => [product.nombre, product]));
   const featured = favorites.map((name) => byName.get(name)).filter(Boolean);
   const carousel = [...featured, ...products.filter((product) => !featured.includes(product))].slice(0, 4);
-  return <>
-    {carousel.length > 0 && <FavoritesCarousel products={carousel} renderProduct={renderProduct} />}
-    <StoreFilms />
-  </>;
+  return carousel.length > 0 ? <FavoritesCarousel products={carousel} renderProduct={renderProduct} /> : null;
 }

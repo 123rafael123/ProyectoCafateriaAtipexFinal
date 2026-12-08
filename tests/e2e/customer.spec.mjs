@@ -179,11 +179,11 @@ test('la portada carga su foto y filtra la carta desde el acceso de postres en m
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
   const hero = page.locator('.atipax-hero');
-  await expect(hero.getByRole('heading', { level: 1 })).toContainText('Un buen café');
+  await expect(hero.getByRole('heading', { level: 1 })).toContainText('Una pausa dulce.');
   await expect.poll(() => hero.locator('img').first().evaluate((image) => image.naturalWidth)).toBeGreaterThan(0);
   const menu = page.locator('#menu');
   await expect(menu.getByRole('button', { name: 'Postres', exact: true })).toBeVisible();
-  await page.getByRole('navigation', { name: 'Explorar la carta' }).getByRole('link', { name: 'Postres' }).click();
+  await page.getByRole('navigation', { name: 'Categorías de la carta' }).getByRole('link', { name: 'Postres' }).click();
   await expect(menu.getByRole('heading', { name: 'Brownie', exact: true })).toBeVisible();
   await expect(menu.getByRole('heading', { name: 'Espresso', exact: true })).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
@@ -224,9 +224,23 @@ test('la portada muestra fotos del combo y agrega ambos productos juntos', async
   const promo = page.locator('.atipax-promo').filter({ hasText: 'Pausa Atipax' });
   await expect(promo.locator('img')).toHaveAttribute('src', /atipax-capuchino/);
   await expect(promo.getByText('10% de descuento')).toBeVisible();
-  await button(combo, 'Agregar combo').click();
+  await page.getByRole('button', { name: /Agregar Pausa dulce/ }).click();
   const cart = page.getByRole('dialog');
   await expect(cart.getByText('Capuchino', { exact: true })).toBeVisible();
   await expect(cart.getByText('Brownie', { exact: true })).toBeVisible();
   await expect(cart.getByText('Bs 28.00', { exact: true }).first()).toBeVisible();
+});
+
+test('la ficha de café muestra su perfil y abre el acompañamiento sugerido', async ({ page }) => {
+  await page.route('**/rest/v1/productos?*', (route) => answer(route, [
+    ...products,
+    { id: 'cap', nombre: 'Capuchino', precio: 16, stock: 10, categoria_id: 'cafes' },
+  ]));
+  await page.goto('/');
+  await page.locator('#menu').getByRole('button', { name: 'Ver información de Capuchino' }).click();
+  const details = page.getByRole('dialog');
+  await expect(details.getByText('Espuma de leche')).toBeVisible();
+  await details.getByRole('button', { name: /Queda bien con Brownie/ }).click();
+  await expect(details.getByRole('heading', { name: 'Brownie' })).toBeVisible();
+  await expect(page.locator('.atipax-gallery figure')).toHaveCount(3);
 });

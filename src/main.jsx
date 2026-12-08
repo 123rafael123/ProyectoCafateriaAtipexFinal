@@ -3,7 +3,7 @@ import { SaleReceipt } from './SaleReceipt';
 import { SalesReport } from './SalesReport';
 import { DeliveryDispatch, StaffMobile } from './StaffMobile';
 import { catalogPhoto } from './lib/catalogPhotos';
-import { StoreHero, StoreHighlights, StoreOffers } from './StoreHighlights';
+import { storeCombos, StoreCategories, StoreFilms, StoreHero, StoreHighlights, StoreOffers } from './StoreHighlights';
 import { Pickup } from './Pickup';
 import { AdminCashSummary, OrderPayment } from './AdminCash';
 import { Kiosk } from './Kiosk';
@@ -148,6 +148,10 @@ function Storefront({ go }) {
   };
   useEffect(() => { load(); }, []);
   const categories = ['Todos', ...new Set(products.map((item) => item.categoria))];
+  const selectCategory = (name) => { setCategory(name); setQuery(''); };
+  const combos = storeCombos(products, inCart);
+  const companion = detail && !editingLine && !combo && !detailFromCart && combos
+    .find(({ entries }) => entries.some(({ id }) => id === detail.id))?.entries.find((entry) => entry.id !== detail.id && cartLimit(entry) > 0);
   const filtered = products.filter((item) => (category === 'Todos' || item.categoria === category) && `${item.nombre} ${item.descripcion || ''}`.toLowerCase().includes(query.toLowerCase()));
   const quantity = cart.reduce((sum, item) => sum + item.cantidad, 0);
   const add = (product) => {
@@ -197,19 +201,21 @@ function Storefront({ go }) {
     closeDetail();
   };
   return <div className="site-shell">{publicDemo && <p role="note" className="status-card">Demostración de Atipax · Los pedidos y pagos reales están deshabilitados. <a href={sitePath('/kiosco/')}>Abrir kiosco</a></p>}<header className="site-header"><Brand onClick={() => go('/')} /><nav aria-label="Navegación principal"><a href="#menu">Menú</a><a href="#promos">Promos y combos</a><a href="#nosotros">Nosotros</a><a href="#ubicacion">Ubicación</a></nav><div className="header-actions"><button className="ghost-button" onClick={() => go('/login')}><LogIn /> Equipo</button><button className="cart-button" aria-haspopup="dialog" onClick={() => setCartOpen(true)} aria-label={`Abrir pedido con ${quantity} productos`}><ShoppingBag aria-hidden="true" /><span>{quantity}</span></button></div></header><main>
-    <StoreHero onCategory={(name) => { setCategory(categories.includes(name) ? name : 'Todos'); setQuery(''); }} />
-    <StoreOffers promotions={promos} products={products} inCart={inCart} addCombo={addCombo} loading={loading}
+    <StoreHero featured={combos.find(({ featured }) => featured)} addCombo={addCombo} onCategory={selectCategory} />
+    <StoreCategories categories={categories} onCategory={selectCategory} />
+    <StoreOffers promotions={promos} combos={combos} addCombo={addCombo} loading={loading}
       startCombo={(title, entries) => { setCombo({ title, products: entries, selected: [] }); setDetail(entries[0]); }} />
     <StoreHighlights products={products}
       renderProduct={(product) => <ProductCard key={product.id} product={product} add={() => product.extras_web?.length ? setDetail(product) : add(product)} show={() => setDetail(product)} inCart={inCart(product.id)} />} />
     {notice && <Toast text={notice} close={() => setNotice('')} />}
     <section id="menu" className="content-section menu-section"><SectionTitle eyebrow="DE NUESTRA BARRA A TU MESA" title="Elige tu favorito" /><div className="menu-tools"><label className="search-box"><Search /><input value={query} onChange={(event) => setQuery(event.target.value)} aria-label="Buscar en la carta" placeholder="Buscar café, postre…" /></label><div className="chips">{categories.map((name) => <button className={category === name ? 'active' : ''} aria-pressed={category === name} onClick={() => setCategory(name)} key={name}>{name}</button>)}</div></div>{loading ? <SkeletonGrid /> : filtered.length ? <div className="product-grid">{filtered.map((product) => <ProductCard product={product} add={() => product.extras_web?.length ? setDetail(product) : add(product)} show={() => setDetail(product)} inCart={inCart(product.id)} key={product.id} />)}</div> : <Empty icon={Coffee} text="No encontramos productos con ese filtro." />}</section>
+    <StoreFilms />
     <section id="nosotros" className="story-section"><img src={sitePath('/assets/ambiente.jpg')} alt="Ambiente interior de Atipax Cafetería" /><div><span className="eyebrow">NUESTRA CASA</span><h2>Los mejores momentos no tienen prisa.</h2><p>En Atipax creemos que un buen café cambia el ritmo del día. Ven por tu favorito, quédate por el momento.</p><div className="facts"><span>{STORE.hours}</span><span>{STORE.address}</span></div></div></section>
     <section id="ubicacion" className="content-section location"><div><SectionTitle eyebrow="TE ESPERAMOS" title="Encuéntranos" /><p>{STORE.address}{STORE.hours && ` · ${STORE.hours}`}</p>{STORE.phone && <a className="secondary-button" href={`https://wa.me/${STORE.phone}`} target="_blank" rel="noreferrer">Escribir por WhatsApp</a>}</div><div className="map-card"><MapPin /><b>{STORE.name}</b><span>{STORE.address}</span></div></section>
     <section className="content-section reviews"><SectionTitle eyebrow="VOCES DE NUESTRA COMUNIDAD" title="Lo que dicen nuestros clientes" /><div className="review-grid">{reviews.map((review) => <article key={review.id}><div className="stars">{'★'.repeat(review.puntuacion)}</div><p>“{review.comentario}”</p><b>{review.nombre_publico}</b></article>)}<ReviewForm notify={setNotice} /></div></section>
   </main><footer><Brand /><span>© 2026 Atipax Cafetería</span><a href={sitePath('/login')} onClick={(event) => { event.preventDefault(); go('/login'); }}>Acceso del equipo</a></footer>
     {detail && <ProductDetails key={detail.id} product={detail} editing={editingLine} combo={combo} remaining={cartLimit(detail) - inCart(detail.id) + (editingLine?.cantidad || 0)}
-      close={closeDetail} add={saveDetail} />}
+      companion={companion} showCompanion={setDetail} close={closeDetail} add={saveDetail} />}
     {lastOrder?.code && <section className="last-order" aria-label="Último pedido registrado">
       <Check aria-hidden="true" /><div><b>Último pedido registrado</b><p>Código <strong>{lastOrder.code}</strong> · {money(lastOrder.total)}</p>
         {lastOrder.token && <a className="secondary-button" href={sitePath(`/pedido#${lastOrder.token}`)}>Seguir mi pedido</a>}</div>
