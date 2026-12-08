@@ -149,6 +149,7 @@ test('la voz revisa el carrito y solo lo envía tras confirmar el resumen', asyn
   ].join('\n') }));
   let writes = 0;
   await page.route('**/rpc/crear_pedido_kiosco', (route) => { writes += 1; return answer(route,{code:'QA-VOICE',total:12}); });
+  await page.route('**/rpc/consultar_cobro_kiosco', (route) => answer(route, { pagado:false, cancelado:false }));
   const say = async (phrase) => {
     await page.waitForFunction(() => typeof window.say === 'function');
     await page.evaluate((word) => window.say(word), phrase);
