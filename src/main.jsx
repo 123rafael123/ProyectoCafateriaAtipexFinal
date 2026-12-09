@@ -1,3 +1,4 @@
+import { KioskHelpQueue } from './KioskHelpQueue';
 import { withoutAccents } from './lib/displayText.js';
 import { assetPath, currentRoute, publicDemo, sitePath } from './lib/sitePaths.js';
 import { catalogPhoto } from './lib/catalogPhotos';
@@ -534,6 +535,7 @@ function PrivateArea({ path, go, session, profile }) {
       </div>
     </header>{error && <Alert text={error} />}{notice && <Toast text={notice} close={() => setNotice('')} />}
     <Suspense fallback={<p role="status">Cargando seccion…</p>}>
+    {['resumen', 'pedidos', 'caja'].includes(tab) && <KioskHelpQueue />}
     {tab === 'resumen' && <>
       <Panel title="Pantallas del local">
         <div className="dashboard-screen-links">

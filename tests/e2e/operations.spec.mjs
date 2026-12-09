@@ -102,3 +102,31 @@ test('kiosco envia a caja y cocina solo puede preparar despues de cobrar', async
   await queue.getByRole('button', { name: 'Empezar preparación' }).click();
   await expect(kitchen.getByRole('region', { name: 'En preparación' })).toContainText('#QA-KIOSCO');
 });
+
+test('el boton de ayuda entrega un aviso que caja puede marcar atendido', async ({ page, context }) => {
+  let requests = [];
+  await page.route('**/rpc/web_pedir_ayuda_kiosco', async (route) => {
+    const id = route.request().postDataJSON().p_solicitud;
+    requests = [{ id, creado_en: new Date().toISOString() }];
+    await route.fulfill({ json: true });
+  });
+  await page.goto('/kiosco');
+  await page.getByRole('button', { name: 'Necesito ayuda' }).click();
+  await expect(page.getByText(/Solicitud enviada/)).toBeVisible();
+  const cash = await context.newPage();
+  await cash.route('**/auth/v1/user', (route) => route.fulfill({ json: user }));
+  await cash.route('**/rest/v1/**', async (route) => {
+    const resource = new URL(route.request().url()).pathname.split('/').at(-1);
+    if (resource === 'perfiles_web') return route.fulfill({ json: profile });
+    if (resource === 'ayuda_kiosco') {
+      if (route.request().method() === 'PATCH') requests = [];
+      return route.fulfill({ json: requests });
+    }
+    return route.fulfill({ json: [] });
+  });
+  await cash.goto('/admin/pedidos');
+  const queue = cash.getByRole('region', { name: 'Ayuda del kiosco' });
+  await expect(queue.getByText(/Solicitud de ayuda en el kiosco/)).toBeVisible();
+  await queue.getByRole('button', { name: 'Marcar atendida' }).click();
+  await expect(queue.getByText('Sin solicitudes pendientes')).toBeVisible();
+});

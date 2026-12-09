@@ -49,7 +49,7 @@ function extrasFor(product) {
 
 export function kioskSpeechGrammar(products, recentProduct) {
   const phrases = new Set([
-    'ayuda', 'qué puedo decir', 'repite', 'repite eso', 'mesas libres', 'qué mesas hay libres',
+    'ayuda', 'necesito ayuda', 'llama al personal', 'avisar al personal', 'qué puedo decir', 'repite', 'repite eso', 'mesas libres', 'qué mesas hay libres',
     'para llevar', 'quiero para llevar', 'comer aquí', 'para comer aquí',
     'pagar en efectivo', 'pago en efectivo', 'pagar con qr', 'pago con qr',
     'pagar con código cu erre', 'pagar con código', 'ver pedido', 'ver mi pedido', 'ver el pedido', 'ir a caja', 'terminar mi pedido',

@@ -140,10 +140,15 @@ export function KioskVoice({ products, remaining, recentProduct, onOrder, onChec
     const command = kioskVoiceCommand(value);
     const actions = current.voiceActions;
     const requested = sendConfirmation.current;
+    if (command === 'staff-help') {
+      sendConfirmation.current = null;
+      const text = await actions.requestHelp();
+      return continueAfterReply(text, text);
+    }
     if (command === 'repeat' && lastReply.current) return continueAfterReply('Repitiendo el mensaje.', lastReply.current);
     if (command === 'help' || command === 'repeat') {
       const text = actions.needsMode ? modePrompt
-        : 'Puedes decir dime la carta, mesas libres, léeme mi pedido o enviar pedido. Para corregir un producto di cámbialo por, seguido del nombre.';
+        : 'Puedes decir dime la carta, mesas libres, léeme mi pedido o enviar pedido. Para corregir un producto di cámbialo por, seguido del nombre. Para avisar al personal, di necesito ayuda.';
       return continueAfterReply(text, text);
     }
     if (actions.needsMode && command !== 'stop') {

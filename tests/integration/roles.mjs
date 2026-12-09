@@ -354,6 +354,23 @@ try {
     assert.deepEqual(await rows('select id from combos_web where id=$1', [combo.id]), []);
   });
   assert.equal(checks, 56);
+  await db.exec('reset role; set role anon');
+  const helpId = '30000000-0000-4000-8000-000000000089';
+  const help = (id = helpId) => rows('select web_pedir_ayuda_kiosco($1) as sent', [id]);
+  await check('El aviso de ayuda es idempotente y limita solicitudes seguidas', async () => {
+    assert.deepEqual(await help(), [{ sent: true }]);
+    assert.deepEqual(await help(), [{ sent: true }]);
+    assert.deepEqual(await help('30000000-0000-4000-8000-000000000090'), [{ sent: false }]);
+    await assert.rejects(rows('select id from ayuda_kiosco'), /permission denied/);
+  });
+  await assume(3);
+  await check('Delivery no tiene acceso a los avisos del kiosco', async () => assert.deepEqual(await rows('select id from ayuda_kiosco'), []));
+  await assume(1);
+  await check('Caja puede leer y atender el aviso', async () => {
+    assert.deepEqual(await rows('select id from ayuda_kiosco where atendido_en is null'), [{ id: helpId }]);
+    await rows('update ayuda_kiosco set atendido_en = now() where id = $1 returning id', [helpId]);
+    assert.deepEqual(await rows('select id from ayuda_kiosco where atendido_en is null'), []);
+  });
 } finally {
   await db.close();
 }

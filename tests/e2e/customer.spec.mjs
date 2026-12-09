@@ -162,6 +162,9 @@ test('la voz revisa el carrito y solo lo envía tras confirmar el resumen', asyn
   await page.keyboard.press('Enter');
   await expect.poll(() => page.evaluate(() => window.voiceReplies.join(' '))).toContain('para llevar o comer aquí');
   await say('Comer aquí');
+  await page.route('**/rpc/web_pedir_ayuda_kiosco', (route) => answer(route, true));
+  await say('Necesito ayuda');
+  await expect.poll(() => page.evaluate(() => window.voiceReplies.join(' '))).toContain('Solicitud enviada');
   await say('Ayuda');
   await say('Repite');
   await expect.poll(() => page.evaluate(() => window.voiceReplies.filter((line) => line.includes('Puedes decir dime la carta')).length)).toBe(2);

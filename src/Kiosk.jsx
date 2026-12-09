@@ -129,6 +129,44 @@ export function Kiosk() {
   const menuHeading = useRef(null);
   const checkoutHeading = useRef(null);
   const receiptHeading = useRef(null);
+  const helpId = useRef(null);
+  const helpPending = useRef(null);
+  const lastHelpSent = useRef(0);
+  const [helpStatus, setHelpStatus] = useState('');
+
+  function requestHelp() {
+    if (helpPending.current) return helpPending.current;
+    if (Date.now() - lastHelpSent.current < 30_000) {
+      return Promise.resolve('Ya avise al personal. Espera unos segundos.');
+    }
+    if (offline || !supabase) {
+      const message = 'Sin conexion. No pude avisar al personal. Intenta de nuevo cuando vuelva la conexion.';
+      setHelpStatus(message);
+      return Promise.resolve(message);
+    }
+    helpId.current ??= crypto.randomUUID();
+    const id = helpId.current;
+    setHelpStatus('Avisando al personal…');
+    const pending = (async () => {
+      let message;
+      try {
+        const sent = await unwrap(supabase.rpc('web_pedir_ayuda_kiosco', { p_solicitud: id }), false);
+        if (sent && helpId.current === id) lastHelpSent.current = Date.now();
+        message = sent ? 'Solicitud enviada. El personal puede ver tu aviso.'
+          : 'Hay un aviso reciente en el kiosco. Espera unos segundos y vuelve a intentar.';
+      } catch {
+        message = 'No pude avisar al personal. Puedes volver a intentar.';
+      }
+      if (helpId.current === id) {
+        setHelpStatus(message);
+        if (Date.now() - lastHelpSent.current < 30_000) helpId.current = null;
+      }
+      if (helpPending.current === pending) helpPending.current = null;
+      return message;
+    })();
+    helpPending.current = pending;
+    return pending;
+  }
 
   useLayoutEffect(() => {
     storeOrder({ stage, cart, mode, table, coupon, receipt, request: request.current });
@@ -203,6 +241,10 @@ export function Kiosk() {
   const tableAvailable = tables.some(({ numero, estado }) => numero === table && estado === 'libre');
 
   const reset = (nextStage = 'videos') => {
+    helpId.current = null;
+    lastHelpSent.current = 0;
+    helpPending.current = null;
+    setHelpStatus('');
     speakingReceipt.current = false;
     setVoiceSession((value) => value + 1);
     couponVersion.current++;
@@ -423,7 +465,7 @@ export function Kiosk() {
       <KioskVoice key={voiceSession} products={products} remaining={(product) => cartLimit(product) - units(product.id)} recentProduct={lastVoiceProduct}
         onOrder={addVoiceOrder} onCheckout={openCheckout} onActivity={() => registerActivity.current?.()} paused={Boolean(detail) || sending}
         voiceActions={{
-          needsMode, chooseMode: openMenu,
+          needsMode, chooseMode: openMenu, requestHelp,
           listTables: () => {
             if (mode !== 'mesa') return 'Elegiste para llevar. Puedes usar una mesa en un pedido para comer aquí.';
             if (offline) return 'No hay conexión para consultar las mesas.';
@@ -447,6 +489,10 @@ export function Kiosk() {
             + (mode === 'mesa' && table ? ' Mesa ' + table + '.' : mode === 'recoger' ? ' Para llevar.' : '')] : [],
         }} />
     </div>}
+    <div className="kiosk-help">
+      <button type="button" className="secondary-button" onClick={requestHelp}>Necesito ayuda</button>
+      <p role="status">{helpStatus}</p>
+    </div>
     {stage === 'videos' ? <KioskAttract onWake={() => setStage('inicio')} /> : <header className="kiosk-header">
       <span className="kiosk-brand-icon" aria-hidden="true"><Coffee /></span><strong>ATIPAX <span>CAFETERÍA</span></strong>
       {(stage === 'menu' || stage === 'confirmar') && <button type="button" disabled={sending} onClick={() => {

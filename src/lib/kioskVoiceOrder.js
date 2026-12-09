@@ -51,6 +51,7 @@ export function kioskVoiceCommand(value) {
   const words = spoken.replace(/^(?:si|no) /, '');
   if (/^(?:quiero )?pag(?:ar|o) en efectivo$/.test(words)) return 'payment-cash';
   if (/^(?:quiero )?pag(?:ar|o) con (?:qr|q r|cu erre|codigo(?: qr| cu erre)?)$/.test(words)) return 'payment-qr';
+  if (/^(?:necesito ayuda|llama al personal|avisar al personal)$/.test(words)) return 'staff-help';
   if (/^(?:ayuda|que puedo decir|como pido)$/.test(words)) return 'help';
   if (/^(?:repite|repetir|repite eso)$/.test(words)) return 'repeat';
   if (/^(?:mesas libres|que mesas hay libres|dime las mesas libres)$/.test(words)) return 'tables';

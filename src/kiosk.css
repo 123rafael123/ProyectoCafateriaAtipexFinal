@@ -350,3 +350,24 @@
   outline-offset: 3px;
   scroll-margin-block-end: 12rem;
 }
+
+.kiosk-help {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .6rem;
+  width: min(100% - 2rem, 84rem);
+  margin: .5rem auto 0;
+}
+.kiosk-help p { margin: 0; font-size: .9rem; }
+.kiosk-with-attract .kiosk-help {
+  position: absolute;
+  z-index: 4;
+  inset: auto auto 1rem 1rem;
+  width: fit-content;
+  max-width: calc(100% - 2rem);
+  margin: 0;
+  padding: .35rem;
+  border-radius: .65rem;
+  background: #f3faff;
+}
