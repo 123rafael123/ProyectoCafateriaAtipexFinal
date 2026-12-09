@@ -333,3 +333,20 @@
 @media (prefers-reduced-motion: no-preference) {
   .kiosk-pay-coupon summary svg:last-child { transition: transform .15s ease; }
 }
+
+.kiosk-with-attract > .kiosk-voice-container {
+  position: absolute;
+  z-index: 4;
+  inset: 1rem auto auto 1rem;
+  width: min(35rem, calc(100% - 2rem));
+  margin: 0;
+  padding: .45rem .8rem;
+  border-radius: 1rem;
+  background: #f3faff;
+}
+.kiosk-receipt-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: .65rem; }
+.kiosk :is(button, summary, select, input):focus-visible {
+  outline: 3px solid #1688c1;
+  outline-offset: 3px;
+  scroll-margin-block-end: 12rem;
+}

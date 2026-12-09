@@ -51,6 +51,11 @@ export function kioskVoiceCommand(value) {
   const words = spoken.replace(/^(?:si|no) /, '');
   if (/^(?:quiero )?pag(?:ar|o) en efectivo$/.test(words)) return 'payment-cash';
   if (/^(?:quiero )?pag(?:ar|o) con (?:qr|q r|cu erre|codigo(?: qr| cu erre)?)$/.test(words)) return 'payment-qr';
+  if (/^(?:ayuda|que puedo decir|como pido)$/.test(words)) return 'help';
+  if (/^(?:repite|repetir|repite eso)$/.test(words)) return 'repeat';
+  if (/^(?:mesas libres|que mesas hay libres|dime las mesas libres)$/.test(words)) return 'tables';
+  if (/^(?:para llevar|quiero para llevar)$/.test(words)) return 'takeaway';
+  if (/^(?:comer aqui|para comer aqui|quiero comer aqui)$/.test(words)) return 'dine-in';
   if (words === 'enviar pedido') return 'send';
   if (spoken === 'si enviar') return 'send-yes';
   if (/^(?:no enviar|cancelar envio)$/.test(spoken)) return 'send-no';
@@ -124,7 +129,7 @@ export function interpretVoiceOrder(value, products, previousProduct) {
   return { ...choices, product, quantity, ...(change ? { replacing: true } : {}) };
 }
 
-export function voiceExtraSuggestions(product, selected) {
+export function voiceExtraSuggestions(product, selected, { withPrices = false } = {}) {
   const unavailable = new Set(product.exhaustedOptions || []);
   const chosenLabels = new Set(selected
     .filter((option) => option.unidades !== 0)
@@ -134,7 +139,7 @@ export function voiceExtraSuggestions(product, selected) {
     const label = option.variante || option.nombre;
     if (unavailable.has(option.id) || option.unidades === 0 || option.unidades > 1
       || option.predeterminado || chosenLabels.has(label) || /^sin /i.test(label)) continue;
-    choices.add(label);
+    choices.add(withPrices ? label + (Number(option.precio) > 0 ? ', más ' + Number(option.precio).toFixed(2) + ' bolivianos' : ', sin costo extra') : label);
     if (choices.size === 3) break;
   }
   return spanishList.format([...choices]);

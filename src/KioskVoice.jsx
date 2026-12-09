@@ -17,7 +17,7 @@ const statusText = {
   replying: 'Contestando…',
 };
 
-function preferredSpanishVoice(voices) {
+export function preferredSpanishVoice(voices) {
   const spanish = voices.filter(({ lang }) => /^es(?:-|$)/i.test(lang));
   const latinAmerican = spanish.filter(({ lang }) => /^es-[a-z]{2}$/i.test(lang) && lang.toLowerCase() !== 'es-es');
   const natural = (voice) => /natural|neural|premium|enhanced/i.test(voice.name);
@@ -39,6 +39,8 @@ export function KioskVoice({ products, remaining, recentProduct, onOrder, onChec
   const pendingReply = useRef(null);
   const sendConfirmation = useRef(null);
   const canRetry = useRef(true);
+  const lastReply = useRef(null);
+  const modePrompt = 'Bienvenido a Atipax. Después del tono, di para llevar o comer aquí.';
   const busy = status !== 'idle';
   const latestOrder = useRef({ products, remaining, recentProduct, onOrder, onCheckout, onActivity, paused, voiceActions });
 
@@ -96,12 +98,13 @@ export function KioskVoice({ products, remaining, recentProduct, onOrder, onChec
 
   function reply(text, spokenText) {
     setMessage(text);
-    if (spokenText) speak(spokenText);
+    if (spokenText) { lastReply.current = spokenText; speak(spokenText); }
   }
 
   function continueAfterReply(text, spokenText) {
     setMessage(text);
     setStatus('replying');
+    lastReply.current = spokenText;
     const turn = {};
     pendingReply.current = turn;
     const finish = (spoke) => {
@@ -118,6 +121,7 @@ export function KioskVoice({ products, remaining, recentProduct, onOrder, onChec
       if (pendingReply.current !== turn) return;
       clearTimeout(turn.timer);
       if (next === parts.length) return finish(true);
+      latestOrder.current.onActivity?.();
       turn.timer = setTimeout(() => finish(false), 30000);
       speak(parts[next++], { onEnd: speakNext, onError: () => finish(false) });
     };
@@ -136,11 +140,30 @@ export function KioskVoice({ products, remaining, recentProduct, onOrder, onChec
     const command = kioskVoiceCommand(value);
     const actions = current.voiceActions;
     const requested = sendConfirmation.current;
+    if (command === 'repeat' && lastReply.current) return continueAfterReply('Repitiendo el mensaje.', lastReply.current);
+    if (command === 'help' || command === 'repeat') {
+      const text = actions.needsMode ? modePrompt
+        : 'Puedes decir dime la carta, mesas libres, léeme mi pedido o enviar pedido. Para corregir un producto di cámbialo por, seguido del nombre.';
+      return continueAfterReply(text, text);
+    }
+    if (actions.needsMode && command !== 'stop') {
+      if (command === 'takeaway' || command === 'dine-in') {
+        const dineIn = command === 'dine-in';
+        actions.chooseMode(dineIn ? 'mesa' : 'recoger');
+        const text = (dineIn ? 'Comer aquí.' : 'Para llevar.') + ' Dime qué te preparo o di dime la carta.';
+        return continueAfterReply(text, text);
+      }
+      return askAgain(modePrompt);
+    }
     sendConfirmation.current = null;
+    if (command === 'tables') {
+      const text = actions.listTables();
+      return continueAfterReply(text, text);
+    }
     if (command === 'send-yes') {
       if (requested !== actions.signature) return askAgain('Primero di «enviar pedido» para escuchar el resumen.');
       const result = await actions.send();
-      if (!result) askAgain('No pude enviar el pedido. Revisa el mensaje en pantalla y vuelve a intentar.');
+      if (!result) askAgain('No pude enviar el pedido. Tu carrito sigue aquí. Di enviar pedido para volver a intentar.');
       return;
     }
     if (command === 'send-no') return continueAfterReply('Envío cancelado. Tu pedido sigue en el carrito.', 'Envío cancelado. Tu pedido sigue anotado.');
@@ -149,7 +172,8 @@ export function KioskVoice({ products, remaining, recentProduct, onOrder, onChec
       if (!summary.length) return askAgain('Tu pedido está vacío. Dime qué te preparo.');
       if (command === 'send' && !actions.ready) {
         current.onCheckout?.();
-        return continueAfterReply('Elige una mesa libre antes de enviar.', 'Elige una mesa libre antes de enviar. Puedes decir, por ejemplo, mesa tres.');
+        const text = actions.blockedReason;
+        return continueAfterReply(text, text);
       }
       if (command === 'send') {
         sendConfirmation.current = actions.signature;
@@ -186,7 +210,7 @@ export function KioskVoice({ products, remaining, recentProduct, onOrder, onChec
       for (const [category, items] of Map.groupBy(available, ({ categoria }) => categoria)) {
         lines.push(category + '.');
         for (let start = 0; start < items.length; start += 4) {
-          lines.push(items.slice(start, start + 4).map(({ nombre }) => nombre).join(', ') + '.');
+          lines.push(items.slice(start, start + 4).map(({ nombre, precio }) => nombre + ', ' + Number(precio).toFixed(2) + ' bolivianos').join(', ') + '.');
         }
       }
       lines.push('¿Qué te preparo?');
@@ -195,7 +219,7 @@ export function KioskVoice({ products, remaining, recentProduct, onOrder, onChec
       return;
     }
     if (command === 'checkout') {
-      if (current.onCheckout?.()) return;
+      if (current.onCheckout?.()) return continueAfterReply('Leyendo tu pedido.', actions.summary());
       continueAfterReply('Tu pedido está vacío. ¿Qué te preparo?', 'Todavía no tienes productos. ¿Qué te preparo?');
       return;
     }
@@ -260,10 +284,15 @@ export function KioskVoice({ products, remaining, recentProduct, onOrder, onChec
   }
   return <section className="kiosk-voice" aria-label="Pedido por voz">
     <button className="kiosk-voice__mic" type="button" aria-pressed={busy} disabled={paused}
-      onClick={busy ? cancel : () => start()}>
+      onClick={busy ? cancel : () => {
+        if (voiceActions.needsMode) {
+          canRetry.current = true;
+          continueAfterReply(modePrompt, modePrompt);
+        } else start();
+      }}>
       {busy ? <Square aria-hidden="true" /> : <Mic aria-hidden="true" />}
       {busy ? 'Detener voz' : 'Pedir por voz'}
     </button>
-    <p role="status" aria-live={status === 'replying' ? 'off' : 'polite'}>{message && status !== 'idle' && status !== 'replying' && <><strong>{hint}</strong><br /></>}{message || hint}</p>
+    <p role="status" aria-live={['replying', 'downloading'].includes(status) ? 'off' : 'polite'}>{message && status !== 'idle' && status !== 'replying' && <><strong>{hint}</strong><br /></>}{message || hint}</p>
   </section>;
 }

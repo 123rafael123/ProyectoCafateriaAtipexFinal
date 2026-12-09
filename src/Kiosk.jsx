@@ -1,6 +1,6 @@
 import { assetPath, publicDemo, sitePath } from './lib/sitePaths.js';
 import { discountedCartTotal, fetchPromotions } from './lib/promotions';
-import { KioskVoice } from './KioskVoice';
+import { KioskVoice, preferredSpanishVoice } from './KioskVoice';
 import { KioskAttract } from './KioskAttract';
 import { KioskWelcome } from './KioskWelcome';
 import { catalogPhoto } from './lib/catalogPhotos';
@@ -121,12 +121,14 @@ export function Kiosk() {
   const [sending, setSending] = useState(false);
   const [idle, setIdle] = useState(false);
   const [voiceTarget, setVoiceTarget] = useState(null);
+  const [voiceSession, setVoiceSession] = useState(0);
   const registerActivity = useRef(null);
   const request = useRef(savedOrder?.request ?? null);
   const busy = useRef(false);
   const menuRequest = useRef(0);
   const menuHeading = useRef(null);
   const checkoutHeading = useRef(null);
+  const receiptHeading = useRef(null);
 
   useLayoutEffect(() => {
     storeOrder({ stage, cart, mode, table, coupon, receipt, request: request.current });
@@ -135,6 +137,7 @@ export function Kiosk() {
   useEffect(() => {
     if (stage === 'menu' && !loading) menuHeading.current?.focus();
     if (stage === 'confirmar') checkoutHeading.current?.focus();
+    if (stage === 'listo') receiptHeading.current?.focus();
   }, [stage, loading]);
 
   const refresh = async () => {
@@ -179,8 +182,9 @@ export function Kiosk() {
   }, [offline]);
 
   const choosingTable = stage === 'confirmar' && mode === 'mesa';
+  const checkingTables = mode === 'mesa' && (stage === 'menu' || stage === 'confirmar');
   useEffect(() => {
-    if (!choosingTable || !supabase || offline) return;
+    if (!checkingTables || !supabase || offline) return;
     const controller = new AbortController();
     async function loadTables() {
       try {
@@ -193,12 +197,14 @@ export function Kiosk() {
     loadTables();
     const timer = setInterval(loadTables, 10000);
     return () => { clearInterval(timer); controller.abort(); };
-  }, [choosingTable, tableRefresh, offline]);
+  }, [checkingTables, tableRefresh, offline]);
 
   const tables = tableStatus?.rows ?? [];
   const tableAvailable = tables.some(({ numero, estado }) => numero === table && estado === 'libre');
 
   const reset = (nextStage = 'videos') => {
+    speakingReceipt.current = false;
+    setVoiceSession((value) => value + 1);
     couponVersion.current++;
     setCoupon(null); setCouponCode(''); setCouponError(''); setCheckingCoupon(false);
     setStage(nextStage); setCart([]); setDetail(null); setReceipt(null); setVoiceTarget(null);
@@ -243,16 +249,25 @@ export function Kiosk() {
     return () => { active = false; clearTimeout(timer); };
   }, [stage, paymentStatus]);
 
+  function readReceipt() {
+    if (!receipt || !window.speechSynthesis || !window.SpeechSynthesisUtterance) return;
+    const code = String(receipt.code).split('').join(' ');
+    const state = paymentStatus === 'pagado' ? 'Pago registrado. Guarda tu número y espera tu pedido.'
+      : paymentStatus === 'cancelado' ? 'Pedido cancelado. Consulta en caja.'
+      : 'Pago pendiente. Presenta este código en caja y paga ' + Number(receipt.total).toFixed(2) + ' bolivianos en efectivo.';
+    const utterance = new window.SpeechSynthesisUtterance('Tu código de pedido es ' + code + '. ' + state);
+    const voice = preferredSpanishVoice(window.speechSynthesis.getVoices());
+    if (voice) utterance.voice = voice;
+    utterance.lang = voice?.lang || 'es';
+    window.speechSynthesis.cancel();
+    window.speechSynthesis.speak(utterance);
+  }
+
   useEffect(() => {
     if (stage !== 'listo' || !speakingReceipt.current || !window.speechSynthesis || !window.SpeechSynthesisUtterance) return;
-    speakingReceipt.current = false;
-    const code = String(receipt.code).split('').join(' ');
-    const method = 'en efectivo';
-    const message = new window.SpeechSynthesisUtterance('Pedido recibido. Tu código es ' + code + '. Preséntalo en caja para pagar ' + method + '.');
-    message.lang = 'es';
-    window.speechSynthesis.speak(message);
+    readReceipt();
     return () => window.speechSynthesis.cancel();
-  }, [stage, receipt]);
+  }, [stage, receipt, paymentStatus]);
 
   const openMenu = (delivery) => {
     setMode(delivery); setStage('menu');
@@ -314,7 +329,7 @@ export function Kiosk() {
     request.current = null;
     setCart((current) => adjustCart(target ? adjustCart(current, target, -unitsToRemove) : current, item, unitsToAdd));
     setVoiceTarget({ lineId: item.lineId, quantity: unitsToAdd });
-    return { suggestions: voiceExtraSuggestions(product, selected), units: unitsToAdd, total: item.precio * unitsToAdd, replaced: replacing ? target.nombre : null };
+    return { suggestions: voiceExtraSuggestions(product, selected, { withPrices: true }), units: unitsToAdd, total: item.precio * unitsToAdd, replaced: replacing ? target.nombre : null };
   };
   const openCheckout = () => {
     if (!cart.length) return false;
@@ -324,7 +339,7 @@ export function Kiosk() {
   };
 
   const chooseTable = (number) => {
-    if (!choosingTable || !tables.some(({ numero, estado }) => numero === number && estado === 'libre')) return false;
+    if (!checkingTables || offline || !tables.some(({ numero, estado }) => numero === number && estado === 'libre')) return false;
     if (number !== table) request.current = null;
     setTable(number); setError('');
     return true;
@@ -402,32 +417,46 @@ export function Kiosk() {
   const featuredDessert = products.find(({ nombre }) => nombre === 'Brownie');
   const showPairing = !loading && category === 'Todo' && featuredCoffee && featuredDessert;
   const count = cart.reduce((total, item) => total + item.cantidad, 0);
-  if (stage === 'videos') return <main className="kiosk"><KioskAttract onWake={() => setStage('inicio')} /></main>;
-  return <main className="kiosk">
-    <header className="kiosk-header">
-      <span className="kiosk-brand-icon" aria-hidden="true"><Coffee /></span><strong>ATIPAX <span>CAFETERÍA</span></strong>
-      {(stage === 'menu' || stage === 'confirmar') && <button type="button" disabled={sending} onClick={() => {
-        if (!cart.length || window.confirm('¿Vaciar el pedido y volver al inicio?')) reset('inicio');
-      }}>Volver al inicio</button>}
-    </header>
-    {offline && stage !== 'confirmar' && <p className="kiosk-connection-note" role="status">
-      Sin internet. {products.length ? 'Puedes preparar tu pedido y enviarlo cuando vuelva la conexion.' : 'La carta necesita conexion para cargar.'}
-    </p>}
-    {stage === 'inicio' && <KioskWelcome onStart={openMenu} />}
-    {(stage === 'menu' || stage === 'confirmar') && !loading && <div className="kiosk-voice-container">
-      <KioskVoice products={products} remaining={(product) => cartLimit(product) - units(product.id)} recentProduct={lastVoiceProduct}
+  const needsMode = stage === 'videos' || stage === 'inicio';
+  return <main className={stage === 'videos' ? 'kiosk kiosk-with-attract' : 'kiosk'}>
+    {stage !== 'listo' && <div className="kiosk-voice-container">
+      <KioskVoice key={voiceSession} products={products} remaining={(product) => cartLimit(product) - units(product.id)} recentProduct={lastVoiceProduct}
         onOrder={addVoiceOrder} onCheckout={openCheckout} onActivity={() => registerActivity.current?.()} paused={Boolean(detail) || sending}
         voiceActions={{
+          needsMode, chooseMode: openMenu,
+          listTables: () => {
+            if (mode !== 'mesa') return 'Elegiste para llevar. Puedes usar una mesa en un pedido para comer aquí.';
+            if (offline) return 'No hay conexión para consultar las mesas.';
+            if (tableStatus?.error) { setTableRefresh((value) => value + 1); return 'No pude consultar las mesas. Intenta de nuevo en unos segundos.'; }
+            if (!tableStatus) return 'Estoy consultando las mesas. Pregunta de nuevo en unos segundos.';
+            const free = tables.filter(({ estado }) => estado === 'libre');
+            return free.length ? 'Mesas libres. ' + free.map(({ numero, capacidad }) => 'Mesa ' + numero + ', para ' + capacidad + ' personas.').join(' ')
+              + ' Di el número de la mesa que quieres.' : 'Por ahora no hay mesas libres.';
+          },
+          blockedReason: offline ? 'No hay conexión. Tu pedido queda guardado. Reintenta al reconectar.'
+            : catalogError || loading ? 'La carta todavía no está actualizada. Espera y vuelve a intentar.'
+            : 'Elige una mesa libre antes de enviar. Puedes decir qué mesas hay libres.',
           ready: !offline && !loading && !catalogError && (mode !== 'mesa' || Boolean(table && (tableAvailable || request.current))),
           signature: JSON.stringify([mode, table, coupon, normalizeCart(cart)]),
           send: () => submit(null, true), chooseTable, remove: removeVoice,
           summary: () => cart.length ? ['Tu pedido.', ...cart.map((item) => {
-            const extras = (item.extras || []).filter(({ unidades, nombre }) => unidades !== 0 && !/^sin /i.test(nombre)).map(({ variante, nombre }) => variante || nombre);
+            const extras = (item.extras || []).filter(({ unidades, nombre }) => unidades !== 0 && !/^sin /i.test(nombre))
+              .map(({ variante, nombre, unidades }) => (variante || nombre) + (unidades > 1 ? ', ' + unidades + ' porciones' : ''));
             return item.cantidad + ' de ' + item.nombre + (extras.length ? ' con ' + extras.join(', ') : '') + '.';
           }), 'Total, ' + total.toFixed(2) + ' bolivianos. Pago en caja en efectivo.'
             + (mode === 'mesa' && table ? ' Mesa ' + table + '.' : mode === 'recoger' ? ' Para llevar.' : '')] : [],
         }} />
     </div>}
+    {stage === 'videos' ? <KioskAttract onWake={() => setStage('inicio')} /> : <header className="kiosk-header">
+      <span className="kiosk-brand-icon" aria-hidden="true"><Coffee /></span><strong>ATIPAX <span>CAFETERÍA</span></strong>
+      {(stage === 'menu' || stage === 'confirmar') && <button type="button" disabled={sending} onClick={() => {
+        if (!cart.length || window.confirm('¿Vaciar el pedido y volver al inicio?')) reset('inicio');
+      }}>Volver al inicio</button>}
+    </header>}
+    {offline && stage !== 'confirmar' && stage !== 'videos' && <p className="kiosk-connection-note" role="status">
+      Sin internet. {products.length ? 'Puedes preparar tu pedido y enviarlo cuando vuelva la conexion.' : 'La carta necesita conexion para cargar.'}
+    </p>}
+    {stage === 'inicio' && <KioskWelcome onStart={openMenu} />}
     {stage === 'menu' && <section className="kiosk-menu">
       <header className="kiosk-menu-heading">
         <h1 ref={menuHeading} tabIndex={-1}>La carta<em>.</em></h1>
@@ -557,14 +586,17 @@ export function Kiosk() {
         </form>
       </div>
     </section>}
-    {stage === 'listo' && <section className="kiosk-receipt"><Check /><h1>Pedido recibido</h1>
+    {stage === 'listo' && <section className="kiosk-receipt"><Check aria-hidden="true" /><h1 ref={receiptHeading} tabIndex={-1}>Pedido recibido</h1>
       <p>Tu número</p><strong>{receipt.code}</strong>
       <div aria-live="polite">
         {paymentStatus === 'pendiente' && <><b>Pendiente de pago</b><p>Presenta este código en caja y paga {money(receipt.total)} en efectivo.</p></>}
         {paymentStatus === 'pagado' && <><b>Pago registrado</b><p>Ya puedes esperar tu pedido. Conserva tu número.</p></>}
         {paymentStatus === 'cancelado' && <p>Pedido cancelado. Consulta en caja si necesitas ayuda.</p>}
       </div>
-      <button className="kiosk-primary" onClick={() => reset()}>Terminar</button></section>}
+      <div className="kiosk-receipt-actions">
+        <button className="secondary-button" type="button" onClick={readReceipt}>Escuchar código y estado</button>
+        <button className="kiosk-primary" onClick={() => reset()}>Terminar</button>
+      </div></section>}
     {detail && <ProductDetails product={detail.product} editing={detail.editing}
       remaining={cartLimit(detail.product) - units(detail.product.id) + (detail.editing?.cantidad || 0)}
       close={() => setDetail(null)} add={saveOptions} />}

@@ -49,6 +49,8 @@ function extrasFor(product) {
 
 export function kioskSpeechGrammar(products, recentProduct) {
   const phrases = new Set([
+    'ayuda', 'qué puedo decir', 'repite', 'repite eso', 'mesas libres', 'qué mesas hay libres',
+    'para llevar', 'quiero para llevar', 'comer aquí', 'para comer aquí',
     'pagar en efectivo', 'pago en efectivo', 'pagar con qr', 'pago con qr',
     'pagar con código cu erre', 'pagar con código', 'ver pedido', 'ver mi pedido', 'ver el pedido', 'ir a caja', 'terminar mi pedido',
     'léeme mi pedido', 'leer mi pedido', 'quita el último', 'quitar el último', 'enviar pedido', 'sí enviar', 'no enviar', 'cancelar envío', 'aceptar', 'acepto mi pedido', 'aceptar pedido', 'confirmar pedido', 'dime todos los productos', 'dime los productos', 'qué productos tienen', 'qué tienen', 'leer la carta', 'dime la carta', 'mostrar la carta',

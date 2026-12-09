@@ -149,14 +149,25 @@ test('la voz revisa el carrito y solo lo envía tras confirmar el resumen', asyn
   ].join('\n') }));
   let writes = 0;
   await page.route('**/rpc/crear_pedido_kiosco', (route) => { writes += 1; return answer(route,{code:'QA-VOICE',total:12}); });
-  await page.route('**/rpc/consultar_cobro_kiosco', (route) => answer(route, { pagado:false, cancelado:false }));
+  let paid = false;
+  await page.route('**/rpc/consultar_cobro_kiosco', (route) => answer(route, { pagado:paid, cancelado:false }));
   const say = async (phrase) => {
     await page.waitForFunction(() => typeof window.say === 'function');
     await page.evaluate((word) => window.say(word), phrase);
   };
-  await menu(page);
-  await button(page,'Pedir por voz').focus();
+  await page.goto('/kiosco');
+  await expect(button(page, 'Pedir por voz')).toBeVisible();
+  await page.keyboard.press('Tab');
+  await expect(button(page, 'Pedir por voz')).toBeFocused();
   await page.keyboard.press('Enter');
+  await expect.poll(() => page.evaluate(() => window.voiceReplies.join(' '))).toContain('para llevar o comer aquí');
+  await say('Comer aquí');
+  await say('Ayuda');
+  await say('Repite');
+  await expect.poll(() => page.evaluate(() => window.voiceReplies.filter((line) => line.includes('Puedes decir dime la carta')).length)).toBe(2);
+  await say('Qué mesas hay libres');
+  await expect.poll(() => page.evaluate(() => window.voiceReplies.join(' '))).toContain('Mesa 3, para 4 personas');
+  await say('Mesa tres');
   await say('Un brownie');
   await say('Sí enviar');
   expect(writes).toBe(0);
@@ -174,8 +185,15 @@ test('la voz revisa el carrito y solo lo envía tras confirmar el resumen', asyn
   await say('Enviar pedido');
   await say('Sí enviar');
   await expect(page.getByText('QA-VOICE')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Pedido recibido' })).toBeFocused();
+  await button(page, 'Escuchar código y estado').click();
+  await expect.poll(() => page.evaluate(() => window.voiceReplies.join(' '))).toContain('Pago pendiente');
+
   await expect(page.getByText(/paga .* en efectivo/)).toBeVisible();
   expect(writes).toBe(1);
+  paid = true;
+  await expect(page.getByText('Pago registrado', { exact: true })).toBeVisible();
+  await expect.poll(() => page.evaluate(() => window.voiceReplies.join(' '))).toContain('Pago registrado');
 });
 
 test('la portada carga su foto y filtra la carta desde el acceso de postres en móvil', async ({page}) => {
