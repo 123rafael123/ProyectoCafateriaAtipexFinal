@@ -14,17 +14,24 @@ revoke all on private.atipax_cuota_pedidos from public, anon, authenticated;
 create index atipax_cuota_pedidos_fecha on private.atipax_cuota_pedidos(creado_en);
 
 -- Los RPC de cada canal resuelven los reintentos antes de entrar a esta función común.
-alter function public.crear_pedido_web(text,text,text,text,jsonb) set schema private;
-revoke all on function private.crear_pedido_web(text,text,text,text,jsonb) from public, anon, authenticated;
-revoke all on function public.crear_pedido_web_seguible(text,text,text,text,jsonb) from public, anon, authenticated;
+-- La función con seguimiento existe tanto en producción como en las instalaciones nuevas.
+alter function public.crear_pedido_web_seguible(text,text,text,text,jsonb) set schema private;
+revoke all on function private.crear_pedido_web_seguible(text,text,text,text,jsonb) from public, anon, authenticated;
+do $$
+begin
+  if to_regprocedure('public.crear_pedido_web(text,text,text,text,jsonb)') is not null then
+    revoke all on function public.crear_pedido_web(text,text,text,text,jsonb) from public, anon, authenticated;
+  end if;
+end
+$$;
 
-create function public.crear_pedido_web(
+create function public.crear_pedido_web_seguible(
   p_cliente_nombre text,
   p_cliente_telefono text,
   p_tipo_entrega text,
   p_notas text,
   p_items jsonb
-) returns text
+) returns jsonb
 language plpgsql security definer set search_path = ''
 as $$
 declare
@@ -42,7 +49,7 @@ declare
   mismo_cliente integer;
 begin
   if public.web_rol() in ('admin', 'vendedor', 'mesero') then
-    return private.crear_pedido_web(p_cliente_nombre, p_cliente_telefono, p_tipo_entrega, p_notas, p_items);
+    return private.crear_pedido_web_seguible(p_cliente_nombre, p_cliente_telefono, p_tipo_entrega, p_notas, p_items);
   end if;
 
   if jsonb_typeof(p_items) is distinct from 'array' then raise exception 'Pedido inválido'; end if;
@@ -84,10 +91,10 @@ begin
   insert into private.atipax_cuota_pedidos(creado_en, red, telefono, cliente)
   values (momento, red_hash, telefono_hash, actor);
 
-  return private.crear_pedido_web(p_cliente_nombre, p_cliente_telefono, p_tipo_entrega, p_notas, p_items);
+  return private.crear_pedido_web_seguible(p_cliente_nombre, p_cliente_telefono, p_tipo_entrega, p_notas, p_items);
 end;
 $$;
 
-revoke all on function public.crear_pedido_web(text,text,text,text,jsonb) from public, anon, authenticated;
+revoke all on function public.crear_pedido_web_seguible(text,text,text,text,jsonb) from public, anon, authenticated;
 notify pgrst, 'reload schema';
 commit;

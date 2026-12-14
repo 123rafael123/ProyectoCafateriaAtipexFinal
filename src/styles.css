@@ -31,12 +31,19 @@
 .product-image-link { width: 100%; border: 0; }
 .product-image-link:hover img { transform: scale(1.035); }
 .product-image-link img { transition: transform .2s ease; }
-.product-details { width: min(30rem, calc(100% - 2rem)); max-height: calc(100dvh - 2rem); padding: 0; border: 0; border-radius: 1rem; color: var(--ink); box-shadow: 0 16px 50px #001b3e55; }
+.product-details { width: min(30rem, calc(100% - 1.5rem)); max-height: calc(100dvh - 1.5rem); overflow: hidden; padding: 0; border: 0; border-radius: 1.2rem; color: var(--ink); box-shadow: 0 16px 50px #001b3e55; }
+.product-details[open] { display:grid; grid-template-rows:minmax(0,1fr) auto; }
 .product-details::backdrop { background: #071927a6; backdrop-filter: blur(3px); }
+.product-details__body { min-height:0; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin; }
 .product-details__body > img { display: block; width: 100%; height: clamp(8rem, 28vh, 15rem); object-fit: cover; }
 .product-details__content { padding: 1.25rem; }
 .product-details__content h2 { margin: .3rem 0 .5rem; font: 600 1.85rem 'Playfair Display', Georgia, serif; }
-.product-details__close { position: absolute; top: .75rem; right: .75rem; }
+.product-details .product-details__close { position:absolute; z-index:1; top:.6rem; right:.6rem; display:grid; place-items:center; width:44px; min-height:44px; padding:0; border:1px solid #d5e7f1; border-radius:50%; background:#fff; color:#143650; }
+.product-details__close svg { width:19px; height:19px; }
+.product-details__actions { padding:.7rem .85rem max(.7rem,env(safe-area-inset-bottom)); border-top:1px solid #cfe1ed; background:#f5faff; }
+.product-details__actions .primary-button { display:flex; align-items:center; justify-content:space-between; gap:.6rem; min-height:54px; margin:0; padding:.65rem .9rem; border-radius:.8rem; background:#10456a; color:white; text-align:left; }
+.product-details__actions .primary-button:not(:disabled):hover { background:#0b3452; }
+.product-details__actions strong { font-size:1.13em; white-space:nowrap; font-variant-numeric:tabular-nums; }
 .product-details fieldset { display: grid; gap: .5rem; min-width: 0; border: 0; padding: 0; margin: 0 0 1rem; }
 .product-details legend { font-weight: 700; padding: 0 0 .55rem; }
 .product-details label { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: .6rem; background: var(--ice); border-radius: .65rem; padding: .7rem; cursor: pointer; }

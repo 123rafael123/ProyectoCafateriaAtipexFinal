@@ -41,10 +41,10 @@ export function ProductDetails({ product, editing, combo, remaining, companion, 
   const item = configuredProduct(product, extras);
   return <dialog ref={dialog} className="product-details" aria-labelledby="product-details-title" onCancel={close}
     onClick={(event) => { if (event.target === event.currentTarget) close(); }}>
+    <button type="button" className="icon-button product-details__close" aria-label="Cerrar ficha" onClick={close}><X /></button>
     <div className="product-details__body">
       {product.imagen_url && <img src={product.imagen_url} alt={withoutAccents(product.nombre)} />}
       <div className="product-details__content">
-        <button className="icon-button product-details__close" aria-label="Cerrar ficha" onClick={close}><X /></button>
         <span className="eyebrow">{withoutAccents(product.categoria)}</span>
         <h2 id="product-details-title">{withoutAccents(product.nombre)}</h2>
         {combo && <p className="atipax-combo-step">{withoutAccents(combo.title)} · {combo.selected.length + 1} de {combo.products.length}</p>}
@@ -115,10 +115,6 @@ export function ProductDetails({ product, editing, combo, remaining, companion, 
             <span>{withoutAccents(extra.nombre)}</span><b>+{money(extra.precio)}</b>
           </label>)}
         </fieldset>}
-        <button className="primary-button wide" disabled={blocked || missingGroup}
-          onClick={() => add(item)}>
-          {blocked || missingGroup ? 'Sin unidades disponibles' : `${editing ? "Guardar cambios" : "Agregar al pedido"} · ${money(item.precio * units)}`}
-        </button>
         {companion && <button type="button" className="atipax-companion" aria-label={`Queda bien con ${withoutAccents(companion.nombre)}`} onClick={() => showCompanion(companion)}>
           <img src={companion.imagen_url} alt="" />
           <span><small>Queda bien con</small><strong>{withoutAccents(companion.nombre)}</strong></span>
@@ -126,5 +122,13 @@ export function ProductDetails({ product, editing, combo, remaining, companion, 
         </button>}
       </div>
     </div>
+    <footer className="product-details__actions">
+      <button type="button" className="primary-button wide" disabled={blocked || missingGroup} onClick={() => add(item)}>
+        {blocked || missingGroup ? 'Sin unidades disponibles' : <>
+          <span>{editing ? 'Guardar cambios' : 'Agregar al pedido'}</span>
+          <strong aria-live="polite">{money(item.precio * units)}</strong>
+        </>}
+      </button>
+    </footer>
   </dialog>;
 }

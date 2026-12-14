@@ -128,6 +128,8 @@ export function Kiosk() {
   const menuRequest = useRef(0);
   const menuHeading = useRef(null);
   const checkoutHeading = useRef(null);
+  const kioskRoot = useRef(null);
+  const checkoutDock = useRef(null);
   const receiptHeading = useRef(null);
   const helpId = useRef(null);
   const helpPending = useRef(null);
@@ -177,6 +179,19 @@ export function Kiosk() {
     if (stage === 'confirmar') checkoutHeading.current?.focus();
     if (stage === 'listo') receiptHeading.current?.focus();
   }, [stage, loading]);
+  useLayoutEffect(() => {
+    const root = kioskRoot.current;
+    const dock = checkoutDock.current;
+    if (!root || !dock) return;
+    const reserveSpace = () => root.style.setProperty('--kiosk-pay-dock-height', dock.offsetHeight + 'px');
+    reserveSpace();
+    const observer = new ResizeObserver(reserveSpace);
+    observer.observe(dock);
+    return () => {
+      observer.disconnect();
+      root.style.removeProperty('--kiosk-pay-dock-height');
+    };
+  }, [stage]);
 
   const refresh = async () => {
     const revision = ++menuRequest.current;
@@ -470,8 +485,9 @@ export function Kiosk() {
   const showPairing = !loading && category === 'Todo' && featuredCoffee && featuredDessert;
   const count = cart.reduce((total, item) => total + item.cantidad, 0);
   const needsMode = stage === 'videos' || stage === 'inicio';
-  return <main className={stage === 'videos' ? 'kiosk kiosk-with-attract' : 'kiosk'}>
-    {stage !== 'listo' && <div className="kiosk-voice-container">
+  return <main ref={kioskRoot} className={stage === 'videos' ? 'kiosk kiosk-with-attract' : 'kiosk'}>
+    <header className="kiosk-header">
+      {stage !== 'listo' && <div className="kiosk-voice-container">
       <KioskVoice key={voiceSession} products={products} remaining={(product) => cartLimit(product) - units(product.id)} recentProduct={lastVoiceProduct}
         onOrder={addVoiceOrder} onCheckout={openCheckout} onActivity={() => registerActivity.current?.()} paused={Boolean(detail) || sending}
         voiceActions={{
@@ -496,17 +512,19 @@ export function Kiosk() {
           }), 'Total, ' + total.toFixed(2) + ' bolivianos. Pago en caja en efectivo.'
             + (mode === 'mesa' && table ? ' Mesa ' + table + '.' : mode === 'recoger' ? ' Para llevar.' : '')] : [],
         }} />
-    </div>}
-    <div className="kiosk-help">
-      <button type="button" className="secondary-button" onClick={requestHelp}>Necesito ayuda</button>
-      <p role="status">{helpStatus}</p>
-    </div>
-    {stage === 'videos' ? <KioskAttract onWake={() => setStage('inicio')} /> : <header className="kiosk-header">
-      <span className="kiosk-brand-icon" aria-hidden="true"><Coffee /></span><strong>ATIPAX <span>CAFETERÍA</span></strong>
-      {(stage === 'menu' || stage === 'confirmar') && <button type="button" disabled={sending} onClick={() => {
+      </div>}
+      <div className="kiosk-help">
+        <button type="button" className="secondary-button" onClick={requestHelp}>Necesito ayuda</button>
+        <p role="status">{helpStatus}</p>
+      </div>
+      {stage !== 'videos' && <div className="kiosk-brand">
+        <span className="kiosk-brand-icon" aria-hidden="true"><Coffee /></span><strong>ATIPAX <span>CAFETERÍA</span></strong>
+      </div>}
+      {(stage === 'menu' || stage === 'confirmar') && <button className="kiosk-home" type="button" disabled={sending} onClick={() => {
         if (!cart.length || window.confirm('¿Vaciar el pedido y volver al inicio?')) reset('inicio');
       }}>Volver al inicio</button>}
-    </header>}
+    </header>
+    {stage === 'videos' && <KioskAttract onWake={() => setStage('inicio')} />}
     {offline && stage !== 'confirmar' && stage !== 'videos' && <p className="kiosk-connection-note" role="status">
       Sin internet. {products.length ? 'Puedes preparar tu pedido y enviarlo cuando vuelva la conexion.' : 'La carta necesita conexion para cargar.'}
     </p>}
@@ -597,7 +615,7 @@ export function Kiosk() {
             </li>;
           })}</ul>
         </div>
-        <form className="kiosk-review-summary" onSubmit={submit}>
+        <form id="kiosk-order-form" className="kiosk-review-summary" onSubmit={submit}>
           {choosingTable && !offline && <>
             {!tableStatus && <p role="status">Consultando mesas…</p>}
             {tableStatus?.error && <button className="secondary-button" type="button" onClick={() => {
@@ -621,28 +639,32 @@ export function Kiosk() {
               {couponError && <p role="alert">{couponError}</p>}
             </div>
           </details>
-          <div className="kiosk-pay-dock">
-            <p className="kiosk-pay-method"><Banknote aria-hidden="true" /><b>Pago en caja</b><span>Efectivo</span></p>
+        </form>
+      </div>
+      <footer ref={checkoutDock} className="kiosk-pay-dock">
+        <div className="kiosk-pay-content">
+          {(offline || catalogError || error) && <div className="kiosk-pay-messages">
             {offline && <p className="kiosk-connection-note" role="status">Sin internet. Tu pedido sigue aqui. Confirma cuando vuelva la conexion.</p>}
             {catalogError && !offline && <p className="kiosk-connection-note" role="status">
               Actualiza la carta antes de confirmar. <button type="button" disabled={loading} onClick={refresh}>Reintentar</button>
             </p>}
             {error && !offline && <p className="alert" role="alert">{error}</p>}
-            <div className="kiosk-review-total">
-              <div><span>Total a pagar</span>{coupon && <small>Ahorro {money(subtotal - total)}</small>}</div>
-              <strong>{money(total)}</strong>
-            </div>
-            <button className="kiosk-primary kiosk-pay-submit" type="submit"
-              disabled={sending || offline || loading || Boolean(catalogError) || checkingCoupon || !count || (choosingTable && (!table || (!tableAvailable && !request.current)))}>
-              {sending ? 'Enviando…' : 'Confirmar pedido'} <ArrowRight aria-hidden="true" />
-            </button>
+          </div>}
+          <div className="kiosk-review-total">
+            <p className="kiosk-pay-method"><Banknote aria-hidden="true" /><b>Pago en caja</b><span>Efectivo</span></p>
+            <div><span>Total a pagar</span>{coupon && <small>Ahorro {money(subtotal - total)}</small>}</div>
+            <strong aria-live="polite">{money(total)}</strong>
           </div>
-        </form>
-      </div>
+          <button className="kiosk-primary kiosk-pay-submit" type="submit" form="kiosk-order-form"
+            disabled={sending || !count || Boolean(checkoutProblem)}>
+            {sending ? 'Enviando…' : 'Confirmar pedido'} <ArrowRight aria-hidden="true" />
+          </button>
+        </div>
+      </footer>
     </section>}
-    {stage === 'listo' && <section className="kiosk-receipt"><Check aria-hidden="true" /><h1 ref={receiptHeading} tabIndex={-1}>Pedido recibido</h1>
-      <p>Tu número</p><strong>{receipt.code}</strong>
-      <div aria-live="polite">
+    {stage === 'listo' && <section className="kiosk-receipt"><h1 ref={receiptHeading} tabIndex={-1}><Check aria-hidden="true" />Pedido recibido</h1>
+      <div className="kiosk-receipt-code"><span>Tu número</span><strong>{receipt.code}</strong></div>
+      <div className="kiosk-receipt-status" aria-live="polite">
         {paymentStatus === 'pendiente' && <><b>Pendiente de pago</b><p>Presenta este código en caja y paga {money(receipt.total)} en efectivo.</p></>}
         {paymentStatus === 'pagado' && <><b>Pago registrado</b><p>Ya puedes esperar tu pedido. Conserva tu número.</p></>}
         {paymentStatus === 'cancelado' && <p>Pedido cancelado. Consulta en caja si necesitas ayuda.</p>}

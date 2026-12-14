@@ -537,6 +537,43 @@ test('el aviso de pago y el boton quedan juntos en horizontal', async ({ page })
   await expect(button(page, 'Confirmar pedido')).toBeInViewport({ ratio: 1 });
 });
 
+for (const viewport of [{ width: 1280, height: 720 }, { width: 390, height: 640 }]) {
+  test('las acciones del kiosco permanecen visibles a ' + viewport.width + ' px', async ({ page }) => {
+    await page.setViewportSize(viewport);
+    const choices = Array.from({ length: 10 }, (_, index) => [
+      { id: 'sin-' + index, grupo: 'Opción ' + index, nombre: 'Sin extra ' + index, precio: 0, predeterminado: true },
+      { id: 'extra-' + index, grupo: 'Opción ' + index, nombre: 'Extra ' + index, precio: 1 },
+    ]).flat();
+    const brownie = { ...products[0], imagen_url: '/assets/atipax-brownie.jpg', extras_web: choices };
+    await page.route(/\/rest\/v1\/productos(?:\?|$)/, (route) => answer(route, [brownie, ...products.slice(1)]));
+    await page.route('**/rpc/web_mesas_kiosco', (route) => answer(route, Array.from({ length: 18 }, (_, index) => ({
+      numero: index + 1, capacidad: 4, estado: 'libre',
+    }))));
+
+    await mode(page);
+    await expect(button(page, 'Para llevar')).toBeInViewport({ ratio: 1 });
+    await expect(button(page, 'Comer aquí')).toBeInViewport({ ratio: 1 });
+    await button(page, 'Comer aquí').click();
+    await button(page, /Brownie/).click();
+    const panel = page.getByRole('dialog', { name: 'Brownie' });
+    const add = panel.getByRole('button', { name: /^Agregar al pedido/ });
+    await expect(add).toBeInViewport({ ratio: 1 });
+    await panel.getByRole('button', { name: /^Extra 9/ }).click();
+    await expect(add).toBeInViewport({ ratio: 1 });
+    await expect(add).toContainText('Bs 13.00');
+    await add.click();
+
+    await button(page, /Ver pedido/).click();
+    const confirm = button(page, 'Confirmar pedido');
+    await expect(confirm).toBeInViewport({ ratio: 1 });
+    await expect(confirm).toBeDisabled();
+    await button(page, /^Mesa 18 .*Libre/).click();
+    await expect(confirm).toBeInViewport({ ratio: 1 });
+    await expect(confirm).toBeEnabled();
+    await expect(page.locator('.kiosk-review-total')).toContainText('Bs 13.00');
+  });
+}
+
 test('el kiosco reintenta el mismo pedido tras recargar y termina sin dejar un carrito guardado', async ({ page }) => {
   const submissions = [];
   await page.route('**/rpc/crear_pedido_kiosco', (route) => {
