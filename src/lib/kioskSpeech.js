@@ -153,6 +153,9 @@ export function captureKioskSpeech({ grammar, onStatus, onResult, onError }) {
     }
     context = new Audio({ sampleRate: 16000 });
     const resumed = context.resume().then(() => true, () => false);
+    const model = await loadModel((...status) => { if (!stopped) onStatus(...status); });
+    if (stopped) return;
+    onStatus('opening');
     timer = setTimeout(() => fail(new Error('El micrófono no respondió a tiempo. Revisa el permiso y reintenta.')), 15000);
     stream = await navigator.mediaDevices.getUserMedia({
       audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true },
@@ -163,8 +166,6 @@ export function captureKioskSpeech({ grammar, onStatus, onResult, onError }) {
       return;
     }
     clearTimeout(timer);
-    const model = await loadModel((...status) => { if (!stopped) onStatus(...status); });
-    if (stopped) return;
     timer = setTimeout(() => fail(new Error('El micrófono está conectado, pero no llegó audio. Revisa la entrada y reintenta.')), 6000);
     if (!await resumed) throw new Error('No pude activar la entrada de audio. Vuelve a intentar.');
     if (stopped) return;

@@ -2,7 +2,7 @@ import { withoutAccents } from './lib/displayText.js';
 import { OrderTrackingQr } from './OrderTrackingQr.jsx';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowRight, Armchair, Check, Coffee, Minus, Plus, ShoppingBag, Trash2, X } from 'lucide-react';
-import { cartLimit, cartTotal, money, normalizeCart } from './lib/format.js';
+import { cartLimit, cartTotal, money, normalizeCart, orderRateLimitMessage } from './lib/format.js';
 import { supabase, unwrap } from './lib/supabase.js';
 import './order-cart.css';
 
@@ -95,7 +95,8 @@ export function OrderCart({ open, items, ready, demo = false, suggestions = [], 
       setStep('done');
       onOrderPlaced(confirmed);
     } catch (requestError) {
-      setError(requestError.message || 'No pudimos enviar tu pedido. Vuelve a intentarlo.');
+      setError(requestError.code === 'PT429' ? orderRateLimitMessage
+        : requestError.message || 'No pudimos enviar tu pedido. Vuelve a intentarlo.');
     } finally {
       submitting.current = false;
       setSending(false);

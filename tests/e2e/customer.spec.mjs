@@ -147,8 +147,13 @@ test('la voz revisa el carrito y solo lo envía tras confirmar el resumen', asyn
     '  window.say = (phrase) => { delete window.say; onResult(phrase); };',
     '  return { cancel() { delete window.say; } };', '}',
   ].join('\n') }));
-  let writes = 0;
-  await page.route('**/rpc/crear_pedido_kiosco', (route) => { writes += 1; return answer(route,{code:'QA-VOICE',total:12}); });
+  const attempts = [];
+  const writes = () => attempts.length;
+  await page.route('**/rpc/crear_pedido_kiosco', (route) => {
+    attempts.push(route.request().postDataJSON().p_solicitud);
+    if (attempts.length === 1) return route.fulfill({ status:429, json:{ code:'PT429' } });
+    return answer(route,{code:'QA-VOICE',total:12});
+  });
   let paid = false;
   await page.route('**/rpc/consultar_cobro_kiosco', (route) => answer(route, { pagado:paid, cancelado:false }));
   const say = async (phrase) => {
@@ -173,10 +178,10 @@ test('la voz revisa el carrito y solo lo envía tras confirmar el resumen', asyn
   await say('Mesa tres');
   await say('Un brownie');
   await say('Sí enviar');
-  expect(writes).toBe(0);
+  expect(writes()).toBe(0);
   await say('Enviar pedido');
   await say('No enviar');
-  expect(writes).toBe(0);
+  expect(writes()).toBe(0);
   await say('Pagar en efectivo');
   await say('Léeme mi pedido');
   await expect.poll(() => page.evaluate(() => window.voiceReplies.join(' '))).toMatch(/12\.00 bolivianos\. Pago en caja en efectivo/);
@@ -184,7 +189,13 @@ test('la voz revisa el carrito y solo lo envía tras confirmar el resumen', asyn
   await say('Pagar con QR');
   await say('Sí enviar');
   await expect.poll(() => page.evaluate(() => window.voiceReplies.join(' '))).toContain('Primero di');
-  expect(writes).toBe(0);
+  expect(writes()).toBe(0);
+  await say('Enviar pedido');
+  await say('Sí enviar');
+  await expect.poll(() => page.evaluate(() => window.voiceReplies.join(' '))).toContain('Hay demasiados pedidos');
+  await expect(button(page, 'Pedir por voz')).toBeEnabled();
+  expect(writes()).toBe(1);
+  await button(page, 'Pedir por voz').click();
   await say('Enviar pedido');
   await say('Sí enviar');
   await expect(page.getByText('QA-VOICE')).toBeVisible();
@@ -193,7 +204,8 @@ test('la voz revisa el carrito y solo lo envía tras confirmar el resumen', asyn
   await expect.poll(() => page.evaluate(() => window.voiceReplies.join(' '))).toContain('Pago pendiente');
 
   await expect(page.getByText(/paga .* en efectivo/)).toBeVisible();
-  expect(writes).toBe(1);
+  expect(writes()).toBe(2);
+  expect(attempts[1]).toBe(attempts[0]);
   paid = true;
   await expect(page.getByText('Pago registrado', { exact: true })).toBeVisible();
   await expect.poll(() => page.evaluate(() => window.voiceReplies.join(' '))).toContain('Pago registrado');
@@ -298,7 +310,7 @@ test('el pedido web muestra un QR y un enlace privado para seguirlo', async ({ p
   await page.route('**/rest/v1/rpc/web_enviar_pedido_carta', (route) => {
     requests.push(route.request().postDataJSON().p_solicitud);
     return requests.length === 1
-      ? route.fulfill({ status: 400, json: { message: 'Error de conexion de prueba' } })
+      ? route.fulfill({ status: 429, json: { code: 'PT429' } })
       : answer(route, { code: 'QA-WEB', token, total: 13 });
   });
   await page.route('**/rest/v1/rpc/consultar_pedido_web', (route) => {
@@ -312,7 +324,7 @@ test('el pedido web muestra un QR y un enlace privado para seguirlo', async ({ p
   await page.getByLabel('Nombre', {exact:true}).fill('Cliente de prueba');
   await page.getByLabel('Telefono', {exact:true}).fill('00000000');
   await button(page, 'Confirmar pedido').click();
-  await expect(page.getByRole('alert')).toHaveText('Error de conexion de prueba');
+  await expect(page.getByRole('alert')).toContainText('Hay demasiados pedidos');
   await button(page, 'Confirmar pedido').click();
   await expect(page.getByRole('dialog').getByText('Bs 13.00')).toBeVisible();
   expect(requests[0]).toMatch(/^[a-f0-9]{32}$/);

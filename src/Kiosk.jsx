@@ -8,7 +8,7 @@ import { Armchair, Banknote, Pencil, ChevronLeft, ChevronDown, TicketPercent } f
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Check, Coffee, IceCreamCone, Sandwich, CakeSlice, CupSoda, ShoppingBag, Plus, ArrowRight, Utensils } from 'lucide-react';
 import { ProductDetails } from './ProductDetails';
-import { adjustCart, cartLimit, cartTotal, money, normalizeCart } from './lib/format';
+import { adjustCart, cartLimit, cartTotal, money, normalizeCart, orderRateLimitMessage } from './lib/format';
 import { configuredProduct, initialProductExtras, productOptionGroups } from './lib/productOptions';
 import { voiceExtraSuggestions } from './lib/kioskVoiceOrder';
 import { loadAvailability } from './lib/sales';
@@ -409,9 +409,18 @@ export function Kiosk() {
   };
   const subtotal = cartTotal(cart);
   const total = discountedCartTotal(cart, coupon?.rate);
+  const checkoutProblem = offline ? 'No hay conexión. Tu pedido queda guardado. Reintenta al reconectar.'
+    : catalogError || loading ? 'La carta todavía no está actualizada. Espera y vuelve a intentar.'
+    : checkingCoupon ? 'Todavía estamos comprobando el cupón. Espera unos segundos.'
+    : mode === 'mesa' && (!table || (!tableAvailable && !request.current))
+      ? 'Elige una mesa libre antes de enviar. Puedes decir qué mesas hay libres.'
+      : '';
   const submit = async (event, voice = false) => {
     event?.preventDefault();
-    if (busy.current || offline || loading || catalogError || checkingCoupon || !cart.length || (mode === 'mesa' && (!table || (!tableAvailable && !request.current)))) return false;
+    if (busy.current) return { sent: false, message: 'Tu pedido ya se está enviando.' };
+    if (checkoutProblem || !cart.length) {
+      return { sent: false, message: checkoutProblem || 'Tu pedido está vacío.' };
+    }
     busy.current = true;
     setSending(true);
     setError('');
@@ -433,21 +442,22 @@ export function Kiosk() {
       speakingReceipt.current = voice;
       storeOrder({ stage: 'listo', cart: [], mode, table, coupon, receipt: result, request: request.current });
       setReceipt(result); setCart([]); setStage('listo');
-      return true;
+      return { sent: true };
     } catch (failure) {
       const connectionLost = !navigator.onLine || (!failure.code && /fetch|network|load failed/i.test(failure.message));
-      setError(connectionLost
-        ? 'No pudimos confirmar el pedido. Tu carrito sigue aqui. Reintenta al recuperar la conexion.'
-        : failure.message);
+      const message = failure.code === 'PT429' ? orderRateLimitMessage
+        : connectionLost ? 'No pudimos confirmar el pedido. Tu carrito sigue aqui. Reintenta al recuperar la conexion.'
+        : failure.message || 'No pudimos enviar el pedido. Tu carrito sigue aquí.';
+      setError(message);
       if (mode === 'mesa' && /mesa (ya está|no está)/i.test(failure.message)) {
         request.current = null;
         setTable(null);
         setTableStatus(null);
         setTableRefresh((value) => value + 1);
       }
+      return { sent: false, message };
     }
     finally { busy.current = false; setSending(false); }
-    return false;
   };
 
   const tabs = ['Todo', ...new Set(products.map((product) => product.categoria))];
@@ -475,10 +485,8 @@ export function Kiosk() {
             return free.length ? 'Mesas libres. ' + free.map(({ numero, capacidad }) => 'Mesa ' + numero + ', para ' + capacidad + ' personas.').join(' ')
               + ' Di el número de la mesa que quieres.' : 'Por ahora no hay mesas libres.';
           },
-          blockedReason: offline ? 'No hay conexión. Tu pedido queda guardado. Reintenta al reconectar.'
-            : catalogError || loading ? 'La carta todavía no está actualizada. Espera y vuelve a intentar.'
-            : 'Elige una mesa libre antes de enviar. Puedes decir qué mesas hay libres.',
-          ready: !offline && !loading && !catalogError && (mode !== 'mesa' || Boolean(table && (tableAvailable || request.current))),
+          blockedReason: checkoutProblem,
+          ready: !checkoutProblem,
           signature: JSON.stringify([mode, table, coupon, normalizeCart(cart)]),
           send: () => submit(null, true), chooseTable, remove: removeVoice,
           summary: () => cart.length ? ['Tu pedido.', ...cart.map((item) => {

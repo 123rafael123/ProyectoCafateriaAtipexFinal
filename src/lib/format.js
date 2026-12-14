@@ -1,5 +1,7 @@
 export const money = (value) => `Bs ${Number(value || 0).toFixed(2)}`;
 
+export const orderRateLimitMessage = 'Hay demasiados pedidos en poco tiempo. Tu carrito sigue guardado. Espera unos minutos y vuelve a intentar.';
+
 export const dateTime = (value) => {
   if (!value) return '—';
   return new Intl.DateTimeFormat('es-BO', {

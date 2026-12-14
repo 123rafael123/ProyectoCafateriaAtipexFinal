@@ -15,6 +15,7 @@ const statusText = {
   listening: 'Escuchando… Habla ahora.',
   processing: 'Anotando tu pedido…',
   replying: 'Contestando…',
+  sending: 'Enviando tu pedido…',
 };
 
 export function preferredSpanishVoice(voices) {
@@ -40,6 +41,8 @@ export function KioskVoice({ products, remaining, recentProduct, onOrder, onChec
   const sendConfirmation = useRef(null);
   const canRetry = useRef(true);
   const lastReply = useRef(null);
+  const voiceVersion = useRef(0);
+  const sendingOrder = useRef(false);
   const modePrompt = 'Bienvenido a Atipax. Después del tono, di para llevar o comer aquí.';
   const busy = status !== 'idle';
   const latestOrder = useRef({ products, remaining, recentProduct, onOrder, onCheckout, onActivity, paused, voiceActions });
@@ -49,6 +52,7 @@ export function KioskVoice({ products, remaining, recentProduct, onOrder, onChec
   }, [products, remaining, recentProduct, onOrder, onCheckout, onActivity, paused, voiceActions]);
 
   function stopSession() {
+    voiceVersion.current++;
     sendConfirmation.current = null;
     capture.current?.cancel();
     capture.current = null;
@@ -59,22 +63,32 @@ export function KioskVoice({ products, remaining, recentProduct, onOrder, onChec
 
   useEffect(() => stopSession, []);
   useEffect(() => {
-    if (!paused) return;
+    if (!paused || sendingOrder.current) return;
     stopSession();
     setStatus('idle');
   }, [paused]);
 
   useEffect(() => {
     if (!busy) return;
-    function onEscape(event) {
-      if (event.key !== 'Escape' || event.defaultPrevented) return;
-      event.preventDefault();
+    function closeMic() {
       stopSession();
       setStatus('idle');
       setMessage('Micrófono apagado. Tu pedido sigue en el carrito.');
     }
+    function onEscape(event) {
+      if (event.key !== 'Escape' || event.defaultPrevented || sendingOrder.current) return;
+      event.preventDefault();
+      closeMic();
+    }
+    function onVisibilityChange() {
+      if (document.hidden && !sendingOrder.current) closeMic();
+    }
     window.addEventListener('keydown', onEscape);
-    return () => window.removeEventListener('keydown', onEscape);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      window.removeEventListener('keydown', onEscape);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
   }, [busy]);
   function speak(text, { onError, onEnd } = {}) {
     const synthesis = window.speechSynthesis;
@@ -101,7 +115,8 @@ export function KioskVoice({ products, remaining, recentProduct, onOrder, onChec
     if (spokenText) { lastReply.current = spokenText; speak(spokenText); }
   }
 
-  function continueAfterReply(text, spokenText) {
+  function continueAfterReply(text, spokenText, retrying = false) {
+    if (!retrying) canRetry.current = true;
     setMessage(text);
     setStatus('replying');
     lastReply.current = spokenText;
@@ -131,22 +146,26 @@ export function KioskVoice({ products, remaining, recentProduct, onOrder, onChec
   function askAgain(warning) {
     if (canRetry.current) {
       canRetry.current = false;
-      continueAfterReply(warning, warning);
+      continueAfterReply(warning, warning, true);
     } else reply(warning + ' Pulsa «Pedir por voz» para volver a intentar.', warning);
   }
 
   async function record(value) {
+    const version = voiceVersion.current;
     const current = latestOrder.current;
     const command = kioskVoiceCommand(value);
     const actions = current.voiceActions;
     const requested = sendConfirmation.current;
     if (command === 'staff-help') {
       sendConfirmation.current = null;
+      setStatus('processing');
       const text = await actions.requestHelp();
+      if (version !== voiceVersion.current) return;
       return continueAfterReply(text, text);
     }
     if (command === 'repeat' && lastReply.current) return continueAfterReply('Repitiendo el mensaje.', lastReply.current);
     if (command === 'help' || command === 'repeat') {
+      sendConfirmation.current = null;
       const text = actions.needsMode ? modePrompt
         : 'Puedes decir dime la carta, mesas libres, léeme mi pedido o enviar pedido. Para corregir un producto di cámbialo por, seguido del nombre. Para avisar al personal, di necesito ayuda.';
       return continueAfterReply(text, text);
@@ -167,8 +186,16 @@ export function KioskVoice({ products, remaining, recentProduct, onOrder, onChec
     }
     if (command === 'send-yes') {
       if (requested !== actions.signature) return askAgain('Primero di «enviar pedido» para escuchar el resumen.');
-      const result = await actions.send();
-      if (!result) askAgain('No pude enviar el pedido. Tu carrito sigue aquí. Di enviar pedido para volver a intentar.');
+      sendingOrder.current = true;
+      setStatus('sending');
+      try {
+        const result = await actions.send();
+        if (version !== voiceVersion.current || result.sent) return;
+        setStatus('idle');
+        reply(result.message, result.message);
+      } finally {
+        sendingOrder.current = false;
+      }
       return;
     }
     if (command === 'send-no') return continueAfterReply('Envío cancelado. Tu pedido sigue en el carrito.', 'Envío cancelado. Tu pedido sigue anotado.');
@@ -245,7 +272,7 @@ export function KioskVoice({ products, remaining, recentProduct, onOrder, onChec
     continueAfterReply(text, confirmation + ' ' + total.toFixed(2) + ' bolivianos.' + offer + ' Para revisar, di «aceptar pedido».');
   }
   function start(followUp = false) {
-    if (capture.current || pendingReply.current || latestOrder.current.paused) return;
+    if (capture.current || pendingReply.current || sendingOrder.current || latestOrder.current.paused) return;
     if (!followUp) canRetry.current = true;
     window.speechSynthesis?.cancel();
     latestOrder.current.onActivity?.();
@@ -271,13 +298,20 @@ export function KioskVoice({ products, remaining, recentProduct, onOrder, onChec
           reply('Pausé la escucha. Tu pedido sigue en el carrito.', 'Pausé la escucha. Tu pedido sigue anotado.');
           return;
         }
-        record(text);
+        const version = voiceVersion.current;
+        record(text).catch(() => {
+          if (version !== voiceVersion.current) return;
+          stopSession();
+          setStatus('idle');
+          const warning = 'No pude continuar por voz. Tu pedido sigue en el carrito.';
+          reply(warning, warning);
+        });
       },
       onError: (description) => {
         sendConfirmation.current = null;
         capture.current = null;
         setStatus('idle');
-        reply(description);
+        reply(description, description);
       },
     });
   }
@@ -288,7 +322,7 @@ export function KioskVoice({ products, remaining, recentProduct, onOrder, onChec
     reply('Micrófono apagado. Tu pedido sigue en el carrito.');
   }
   return <section className="kiosk-voice" aria-label="Pedido por voz">
-    <button className="kiosk-voice__mic" type="button" aria-pressed={busy} disabled={paused}
+    <button className="kiosk-voice__mic" type="button" aria-pressed={busy} disabled={paused || status === 'sending'}
       onClick={busy ? cancel : () => {
         if (voiceActions.needsMode) {
           canRetry.current = true;

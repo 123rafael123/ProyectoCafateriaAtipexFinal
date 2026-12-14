@@ -371,6 +371,49 @@ try {
     await rows('update ayuda_kiosco set atendido_en = now() where id = $1 returning id', [helpId]);
     assert.deepEqual(await rows('select id from ayuda_kiosco where atendido_en is null'), []);
   });
+
+  const orderAtLimit = (phone, key) => rows(
+    "select web_enviar_pedido_carta('Cliente de prueba',$1,'recoger',null,$2,$3) as result",
+    [phone, items, key],
+  );
+  const limitKey = '30000000-0000-4000-8000-000000000095';
+  const nextLimitKey = '30000000-0000-4000-8000-000000000096';
+  const assumePublicNetwork = (ip) => db.exec(
+    'reset role; reset request.jwt.claim.sub; set role anon; set request.headers = \'{"cf-connecting-ip":"' + ip + '"}\'',
+  );
+  const rateLimited = (error) => error.code === 'PT429';
+  await check('Los creadores internos y el registro de cuotas no están expuestos', async () => {
+    await assumePublicNetwork('203.0.113.54');
+    await assert.rejects(rows("select crear_pedido_web('Cliente','71234567','recoger',null,$1)", [items]), /permission denied/);
+    await assert.rejects(rows("select crear_pedido_web_seguible('Cliente','71234567','recoger',null,$1)", [items]), /permission denied/);
+    await assert.rejects(rows('select * from private.atipax_cuota_pedidos'), /permission denied/);
+  });
+  await check('Carta y kiosco comparten el límite de red y permiten recuperar un pedido ya creado', async () => {
+    await db.exec('reset role');
+    await db.exec("insert into private.atipax_cuota_pedidos(creado_en,red) select now(),md5('203.0.113.54/32') from generate_series(1,11)");
+    await assumePublicNetwork('203.0.113.54');
+    const savedOrder = await orderAtLimit('71234567', limitKey);
+    assert.ok(savedOrder[0].result.code);
+    await assert.rejects(orderAtLimit('72234567', nextLimitKey), rateLimited);
+    await assert.rejects(rows("select crear_pedido_kiosco('recoger',null,$1,$2)", [items, nextLimitKey]), rateLimited);
+    assert.deepEqual(await orderAtLimit('71234567', limitKey), savedOrder);
+    await assumePublicNetwork('203.0.113.55');
+    assert.ok((await orderAtLimit('72234567', nextLimitKey))[0].result.code);
+  });
+  await check('El límite del teléfono reconoce el prefijo de Bolivia y el cupo global protege frente a varias redes', async () => {
+    await db.exec('reset role');
+    await db.exec("insert into private.atipax_cuota_pedidos(creado_en,telefono) select now(),md5('73456789') from generate_series(1,4)");
+    await assumePublicNetwork('203.0.113.58');
+    await assert.rejects(orderAtLimit('+591 73456789', '30000000-0000-4000-8000-000000000097'), rateLimited);
+    await db.exec('reset role');
+    await db.exec("insert into private.atipax_cuota_pedidos(creado_en) select now() from generate_series(1,40)");
+    await assumePublicNetwork('203.0.113.59');
+    await assert.rejects(orderAtLimit('74567890', '30000000-0000-4000-8000-000000000098'), rateLimited);
+    await db.exec('reset role');
+    await rows("update private.atipax_cuota_pedidos set creado_en = now() - interval '11 minutes'");
+    await assumePublicNetwork('203.0.113.59');
+    assert.ok((await orderAtLimit('74567890', '30000000-0000-4000-8000-000000000098'))[0].result.code);
+  });
 } finally {
   await db.close();
 }
