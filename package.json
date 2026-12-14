@@ -5,6 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "aws:publicar": "node infra/aws/publish.mjs",
+    "demo:escalado": "node infra/scale-demo/server.mjs",
     "build": "vite build",
     "preview": "vite preview",
     "test": "node --test",

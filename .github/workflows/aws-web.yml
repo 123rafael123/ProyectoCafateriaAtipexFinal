@@ -1,0 +1,49 @@
+name: Publicar Atipax en AWS
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: atipax-aws-web
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: aws-web
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      AWS_WEB_BUCKET: ${{ vars.AWS_WEB_BUCKET }}
+      AWS_WEB_DISTRIBUTION_ID: ${{ vars.AWS_WEB_DISTRIBUTION_ID }}
+      AWS_WEB_SITE_URL: ${{ vars.AWS_WEB_SITE_URL }}
+      AWS_WEB_SUBSCRIPTION_ARN: ${{ vars.AWS_WEB_SUBSCRIPTION_ARN }}
+      PUBLISH_ROLE: ${{ vars.AWS_WEB_ROLE_ARN }}
+      VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+      VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+      VITE_STORE_WHATSAPP: ${{ vars.VITE_STORE_WHATSAPP }}
+      VITE_STORE_ADDRESS: ${{ vars.VITE_STORE_ADDRESS }}
+      VITE_STORE_HOURS: ${{ vars.VITE_STORE_HOURS }}
+      VITE_STORE_DELIVERY: recoger
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - name: Verificar configuracion
+        run: |
+          for name in AWS_WEB_BUCKET AWS_WEB_DISTRIBUTION_ID AWS_WEB_SITE_URL AWS_WEB_SUBSCRIPTION_ARN PUBLISH_ROLE VITE_SUPABASE_URL VITE_SUPABASE_ANON_KEY; do
+            if [[ -z "${!name}" ]]; then echo "::error::Falta configurar $name"; exit 1; fi
+          done
+      - run: npm ci
+      - run: npm test
+      - uses: aws-actions/configure-aws-credentials@v6.3.2
+        with:
+          role-to-assume: ${{ vars.AWS_WEB_ROLE_ARN }}
+          aws-region: us-east-1
+      - run: npm run aws:publicar -- --ci

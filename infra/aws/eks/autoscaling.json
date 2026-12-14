@@ -1,0 +1,166 @@
+{
+  "apiVersion": "v1",
+  "kind": "List",
+  "items": [
+    {
+      "apiVersion": "apps/v1",
+      "kind": "Deployment",
+      "metadata": {
+        "name": "atipax-web"
+      },
+      "spec": {
+        "selector": {
+          "matchLabels": {
+            "app.kubernetes.io/name": "atipax-web"
+          }
+        },
+        "strategy": {
+          "type": "RollingUpdate",
+          "rollingUpdate": {
+            "maxUnavailable": 0,
+            "maxSurge": 1
+          }
+        },
+        "template": {
+          "metadata": {
+            "labels": {
+              "app.kubernetes.io/name": "atipax-web"
+            }
+          },
+          "spec": {
+            "automountServiceAccountToken": false,
+            "containers": [
+              {
+                "name": "web",
+                "image": "atipax-web:configurar",
+                "ports": [
+                  {
+                    "name": "http",
+                    "containerPort": 80
+                  }
+                ],
+                "resources": {
+                  "requests": {
+                    "cpu": "100m",
+                    "memory": "64Mi"
+                  },
+                  "limits": {
+                    "cpu": "500m",
+                    "memory": "128Mi"
+                  }
+                },
+                "readinessProbe": {
+                  "httpGet": {
+                    "path": "/healthz",
+                    "port": "http"
+                  }
+                },
+                "livenessProbe": {
+                  "httpGet": {
+                    "path": "/healthz",
+                    "port": "http"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "apiVersion": "v1",
+      "kind": "Service",
+      "metadata": {
+        "name": "atipax-web"
+      },
+      "spec": {
+        "selector": {
+          "app.kubernetes.io/name": "atipax-web"
+        },
+        "ports": [
+          {
+            "port": 80,
+            "targetPort": "http"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "autoscaling/v2",
+      "kind": "HorizontalPodAutoscaler",
+      "metadata": {
+        "name": "atipax-web"
+      },
+      "spec": {
+        "scaleTargetRef": {
+          "apiVersion": "apps/v1",
+          "kind": "Deployment",
+          "name": "atipax-web"
+        },
+        "minReplicas": 2,
+        "maxReplicas": 5,
+        "metrics": [
+          {
+            "type": "Resource",
+            "resource": {
+              "name": "cpu",
+              "target": {
+                "type": "Utilization",
+                "averageUtilization": 65
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "autoscaling.k8s.io/v1",
+      "kind": "VerticalPodAutoscaler",
+      "metadata": {
+        "name": "atipax-web"
+      },
+      "spec": {
+        "targetRef": {
+          "apiVersion": "apps/v1",
+          "kind": "Deployment",
+          "name": "atipax-web"
+        },
+        "updatePolicy": {
+          "updateMode": "Recreate"
+        },
+        "resourcePolicy": {
+          "containerPolicies": [
+            {
+              "containerName": "web",
+              "controlledResources": [
+                "memory"
+              ],
+              "controlledValues": "RequestsAndLimits",
+              "minAllowed": {
+                "memory": "64Mi"
+              },
+              "maxAllowed": {
+                "memory": "256Mi"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "apiVersion": "policy/v1",
+      "kind": "PodDisruptionBudget",
+      "metadata": {
+        "name": "atipax-web"
+      },
+      "spec": {
+        "minAvailable": 1,
+        "selector": {
+          "matchLabels": {
+            "app.kubernetes.io/name": "atipax-web"
+          }
+        }
+      }
+    }
+  ]
+}

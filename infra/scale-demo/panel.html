@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Escalado de Atipax</title>
+<style>
+:root{font:16px system-ui,sans-serif;color:#0e2d43;background:#edf5fa}*{box-sizing:border-box}body{margin:0}main{width:min(100% - 2rem,57rem);margin:clamp(2rem,7vw,5rem) auto}h1{font:600 clamp(2.5rem,7vw,4.5rem) Georgia,serif;margin:.35rem 0}h2{font:600 1.55rem Georgia,serif}header p{max-width:62ch;line-height:1.5}.actions{display:flex;gap:.75rem;flex-wrap:wrap;margin:1.5rem 0}.actions>*{background:#123f5f;color:white;text-decoration:none;border:0;border-radius:.7rem;padding:.85rem 1.15rem;font:700 1rem system-ui;cursor:pointer}.actions a{background:white;color:#123f5f;border:1px solid #aac4d6}button:disabled{opacity:.6;cursor:wait}dl,.replicas{display:grid;grid-template-columns:repeat(auto-fit,minmax(9rem,1fr));gap:.75rem}dl div,.replicas li,section{background:white;border:1px solid #cbdeeb;border-radius:1rem;padding:1rem}dd{font-size:2rem;font-weight:750;margin:.35rem 0 0}section{margin-top:1rem}.replicas{list-style:none;padding:0}.replicas li{background:#edf7fd}.replicas small{display:block;margin-top:.35rem}#events{padding-inline-start:1.2rem}#events li{margin:.4rem 0}
+</style>
+</head>
+<body>
+<main>
+<header><strong>Atipax · Demo local</strong><h1>Escalado en accion</h1>
+<p>Abre la tienda servida por las replicas o genera visitas locales. El balanceador reparte las solicitudes y agrega procesos cuando sube la concurrencia.</p></header>
+<div class="actions"><button id="burst" type="button" disabled>Simular pico de visitas</button><a href="/" target="_blank" rel="noopener">Abrir tienda</a></div>
+<p id="message" role="status">Iniciando la primera replica…</p>
+<dl><div><dt>Replicas listas</dt><dd id="ready">0</dd></div><div><dt>Solicitudes en curso</dt><dd id="active">0</dd></div><div><dt>Respuestas completadas</dt><dd id="completed">0</dd></div><div><dt>Pico simultaneo</dt><dd id="peak">0</dd></div></dl>
+<section><h2>Balanceo de solicitudes</h2><ul id="replicas" class="replicas"></ul></section>
+<section><h2>Actividad</h2><ol id="events"></ol></section>
+</main>
+<script>
+const byId = (id) => document.getElementById(id);
+const burst = byId('burst');
+let running = false;
+let ready = false;
+async function refresh() {
+  try {
+    const response = await fetch('/_demo/status', { cache: 'no-store' });
+    if (!response.ok) throw new Error('status');
+    const data = await response.json();
+    const firstReady = !ready && data.replicas.length;
+    ready = data.replicas.length > 0;
+    running = Boolean(data.burst?.running);
+    burst.disabled = !ready || running;
+    if (firstReady && !running) byId('message').textContent = 'Listo para probar.';
+    if (data.burst) byId('message').textContent = running ? 'Enviando visitas locales durante 8 segundos…'
+      : 'Pico terminado. ' + data.burst.ok + ' visitas atendidas, ' + data.burst.failed + ' fallidas. Las replicas libres se retiran al bajar la carga.';
+    if (data.spawnError && !ready) byId('message').textContent = 'No se pudo iniciar una replica.';
+    for (const id of ['active', 'completed', 'peak']) byId(id).textContent = data[id];
+    byId('ready').textContent = data.replicas.length + (data.starting ? ' (+' + data.starting + ' iniciando)' : '');
+    byId('replicas').replaceChildren(...data.replicas.map((replica) => {
+      const li = document.createElement('li');
+      const details = document.createElement('small');
+      li.textContent = 'Replica ' + replica.id;
+      details.textContent = replica.active + ' en curso · ' + replica.completed + ' completadas';
+      li.append(details);
+      return li;
+    }));
+    byId('events').replaceChildren(...data.events.map((event) => {
+      const li = document.createElement('li');
+      li.textContent = new Date(event.time).toLocaleTimeString() + ' · ' + event.message;
+      return li;
+    }));
+  } catch {
+    ready = false;
+    burst.disabled = true;
+    byId('message').textContent = 'No se pudo consultar el balanceador.';
+  } finally {
+    setTimeout(refresh, 450);
+  }
+}
+burst.addEventListener('click', async () => {
+  burst.disabled = true;
+  try {
+    const response = await fetch('/_demo/burst', { method: 'POST', headers: { 'x-atipax-demo': 'start' } });
+    if (!response.ok) throw new Error('burst');
+    byId('message').textContent = 'Iniciando el pico de visitas…';
+  } catch {
+    byId('message').textContent = 'No se pudo iniciar el pico de visitas.';
+    burst.disabled = !ready;
+  }
+});
+refresh();
+</script>
+</body>
+</html>
