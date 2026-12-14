@@ -8,6 +8,7 @@ const stack = 'atipax-web';
 const args = process.argv.slice(2);
 const fromCi = args.includes('--ci');
 const provision = args.includes('--provision');
+const flatRate = args.includes('--flat-rate');
 
 function run(command, parameters, capture = false) {
   const options = { cwd: root, stdio: ['ignore', capture ? 'pipe' : 'inherit', 'inherit'], encoding: 'utf8' };
@@ -27,10 +28,18 @@ function readTarget() {
       DistributionId: process.env.AWS_WEB_DISTRIBUTION_ID,
       SiteUrl: process.env.AWS_WEB_SITE_URL,
       SubscriptionArn: process.env.AWS_WEB_SUBSCRIPTION_ARN,
+      BillingMode: process.env.AWS_WEB_BILLING_MODE,
     };
   }
   const output = json(['cloudformation', 'describe-stacks', '--stack-name', stack]).Stacks[0].Outputs;
   return Object.fromEntries(output.map(({ OutputKey, OutputValue }) => [OutputKey, OutputValue]));
+}
+
+function verifyFreeAccount() {
+  const { accountPlanType, accountPlanStatus } = json(['freetier', 'get-account-plan-state']);
+  if (accountPlanType !== 'FREE' || accountPlanStatus !== 'ACTIVE') {
+    throw new Error('La publicacion gratuita requiere una cuenta AWS de tipo Free con estado activo.');
+  }
 }
 
 function verifyFreePlan({ DistributionId, SubscriptionArn }, account) {
@@ -65,8 +74,9 @@ async function checkPage(url, file) {
 }
 
 async function publish() {
-  if (args.some((arg) => !['--ci', '--provision'].includes(arg)) || (fromCi && provision)) {
-    throw new Error('Uso: node infra/aws/publish.mjs [--provision | --ci]');
+  if (args.some((arg) => !['--ci', '--provision', '--flat-rate'].includes(arg)) ||
+      (fromCi && provision) || (flatRate && !provision)) {
+    throw new Error('Uso: node infra/aws/publish.mjs [--provision [--flat-rate] | --ci]');
   }
 
   const { Account } = json(['sts', 'get-caller-identity']);
@@ -74,25 +84,34 @@ async function publish() {
     throw new Error('Faltan la URL y la clave publica de Supabase.');
   }
   if (provision) {
-    const { accountPlanType } = json(['freetier', 'get-account-plan-state']);
-    if (accountPlanType === 'FREE') throw new Error('CloudFront Free no admite cuentas AWS del tipo Free Tier.');
+    if (flatRate) {
+      const { accountPlanType } = json(['freetier', 'get-account-plan-state']);
+      if (accountPlanType !== 'PAID') throw new Error('El plan CloudFront Free requiere una cuenta AWS elegible de tipo Paid.');
+    } else {
+      verifyFreeAccount();
+    }
   }
   run(process.execPath, ['node_modules/vite/bin/vite.js', 'build', '--base=/']);
 
   if (provision) {
     const provider = process.env.ATIPAX_GITHUB_OIDC_PROVIDER_ARN;
+    const mode = flatRate ? 'flat-rate' : 'free-account';
     aws(['cloudformation', 'deploy', '--stack-name', stack, '--template-file', 'infra/aws/web.json',
       '--capabilities', 'CAPABILITY_IAM', '--no-fail-on-empty-changeset',
-      ...(provider ? ['--parameter-overrides', 'GitHubOidcProviderArn=' + provider] : [])]);
+      '--parameter-overrides', 'BillingMode=' + mode,
+      ...(provider ? ['GitHubOidcProviderArn=' + provider] : [])]);
   }
 
   const target = readTarget();
-  const { BucketName, DistributionId, SubscriptionArn, SiteUrl } = target;
+  const { BucketName, DistributionId, SiteUrl } = target;
   if (!BucketName || !/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/.test(BucketName) || !/^[A-Z0-9]+$/.test(DistributionId) ||
-      !/^https:\/\/[a-z0-9]+\.cloudfront\.net$/.test(SiteUrl) || !SubscriptionArn) {
+      !/^https:\/\/[a-z0-9]+\.cloudfront\.net$/.test(SiteUrl)) {
     throw new Error('Faltan los datos de destino de CloudFormation.');
   }
-  verifyFreePlan(target, Account);
+  const mode = target.BillingMode || (target.SubscriptionArn && 'flat-rate');
+  if (mode === 'free-account') verifyFreeAccount();
+  else if (mode === 'flat-rate') verifyFreePlan(target, Account);
+  else throw new Error('Falta un modo de facturacion de CloudFormation valido.');
 
   const bucket = 's3://' + BucketName + '/';
   aws(['s3','sync','dist/',bucket,'--exclude','index.html','--exclude','kiosk-worker.js','--cache-control','public,max-age=300','--only-show-errors']);

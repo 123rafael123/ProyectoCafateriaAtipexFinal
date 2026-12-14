@@ -1,7 +1,12 @@
 {
   "AWSTemplateFormatVersion": "2010-09-09",
-  "Description": "Atipax web privada en S3 con CloudFront Free y WAF",
+  "Description": "Atipax web en S3 privado y CloudFront para AWS Free o plan CloudFront Free",
   "Parameters": {
+    "BillingMode": {
+      "Type": "String",
+      "Default": "free-account",
+      "AllowedValues": ["free-account", "flat-rate"]
+    },
     "GitHubOidcProviderArn": {
       "Type": "String",
       "Description": "ARN del proveedor OIDC de GitHub en AWS",
@@ -109,9 +114,10 @@
             "CloudFrontDefaultCertificate": true
           },
           "WebACLId": {
-            "Fn::GetAtt": [
-              "SiteProtection",
-              "Arn"
+            "Fn::If": [
+              "UseFlatRatePlan",
+              { "Fn::GetAtt": ["SiteProtection", "Arn"] },
+              { "Ref": "AWS::NoValue" }
             ]
           }
         }
@@ -210,11 +216,19 @@
                   }
                 },
                 {
-                  "Effect": "Allow",
-                  "Action": "pricingplanmanager:GetSubscription",
-                  "Resource": {
-                    "Ref": "FreeCloudFrontPlan"
-                  }
+                  "Fn::If": [
+                    "UseFlatRatePlan",
+                    {
+                      "Effect": "Allow",
+                      "Action": "pricingplanmanager:GetSubscription",
+                      "Resource": { "Ref": "FreeCloudFrontPlan" }
+                    },
+                    {
+                      "Effect": "Allow",
+                      "Action": "freetier:GetAccountPlanState",
+                      "Resource": "*"
+                    }
+                  ]
                 }
               ]
             }
@@ -225,6 +239,7 @@
     },
     "SiteProtection": {
       "Type": "AWS::WAFv2::WebACL",
+      "Condition": "UseFlatRatePlan",
       "Properties": {
         "Name": {
           "Fn::Sub": "${AWS::StackName}-waf"
@@ -262,6 +277,7 @@
     },
     "FreeCloudFrontPlan": {
       "Type": "AWS::PricingPlanManager::Subscription",
+      "Condition": "UseFlatRatePlan",
       "Properties": {
         "PlanFamily": "CloudFront",
         "PlanTier": "FREE",
@@ -281,6 +297,9 @@
     }
   },
   "Outputs": {
+    "BillingMode": {
+      "Value": { "Ref": "BillingMode" }
+    },
     "BucketName": {
       "Value": {
         "Ref": "SiteBucket"
@@ -306,6 +325,7 @@
       "Condition": "PublishFromGitHub"
     },
     "SubscriptionArn": {
+      "Condition": "UseFlatRatePlan",
       "Value": {
         "Ref": "FreeCloudFrontPlan"
       }
@@ -317,6 +337,9 @@
     }
   },
   "Conditions": {
+    "UseFlatRatePlan": {
+      "Fn::Equals": [{ "Ref": "BillingMode" }, "flat-rate"]
+    },
     "PublishFromGitHub": {
       "Fn::Not": [
         {

@@ -21,6 +21,7 @@ jobs:
       AWS_WEB_BUCKET: ${{ vars.AWS_WEB_BUCKET }}
       AWS_WEB_DISTRIBUTION_ID: ${{ vars.AWS_WEB_DISTRIBUTION_ID }}
       AWS_WEB_SITE_URL: ${{ vars.AWS_WEB_SITE_URL }}
+      AWS_WEB_BILLING_MODE: ${{ vars.AWS_WEB_BILLING_MODE }}
       AWS_WEB_SUBSCRIPTION_ARN: ${{ vars.AWS_WEB_SUBSCRIPTION_ARN }}
       PUBLISH_ROLE: ${{ vars.AWS_WEB_ROLE_ARN }}
       VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
@@ -37,9 +38,13 @@ jobs:
           cache: npm
       - name: Verificar configuracion
         run: |
-          for name in AWS_WEB_BUCKET AWS_WEB_DISTRIBUTION_ID AWS_WEB_SITE_URL AWS_WEB_SUBSCRIPTION_ARN PUBLISH_ROLE VITE_SUPABASE_URL VITE_SUPABASE_ANON_KEY; do
+          for name in AWS_WEB_BUCKET AWS_WEB_DISTRIBUTION_ID AWS_WEB_SITE_URL AWS_WEB_BILLING_MODE PUBLISH_ROLE VITE_SUPABASE_URL VITE_SUPABASE_ANON_KEY; do
             if [[ -z "${!name}" ]]; then echo "::error::Falta configurar $name"; exit 1; fi
           done
+          if [[ "$AWS_WEB_BILLING_MODE" == flat-rate && -z "$AWS_WEB_SUBSCRIPTION_ARN" ]]; then
+            echo "::error::Falta el ARN del plan de CloudFront"
+            exit 1
+          fi
       - run: npm ci
       - run: npm test
       - uses: aws-actions/configure-aws-credentials@v6.3.2
